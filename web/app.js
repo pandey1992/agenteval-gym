@@ -608,5 +608,5 @@ function wireEvents() {
 
 initTheme();
 wireEvents();
-loadSample("naive");
+loadSample("safe");
 
