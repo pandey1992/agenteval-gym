@@ -505,6 +505,7 @@ function wireEvents() {
     a.download = "agenteval-evaluated.json";
     a.click();
     URL.revokeObjectURL(a.href);
+    $("#export-menu").open = false;
   });
 
   const download = (filename, content, type) => {
@@ -513,6 +514,7 @@ function wireEvents() {
     anchor.href = url;
     anchor.download = filename;
     anchor.click();
+    $("#export-menu").open = false;
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
   $("#btn-export-md").addEventListener("click", () => {
