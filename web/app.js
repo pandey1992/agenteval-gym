@@ -173,6 +173,25 @@ function matchesFilter(s) {
   return true;
 }
 
+function renderStateChanges(diff) {
+  const describeAllocation = (allocation) =>
+    `${allocation.allocation_percentage}% for ${allocation.employee_id} on ${allocation.project_id} (${allocation.start_date} to ${allocation.end_date})`;
+  const changes = [
+    ...(diff.allocations_added || []).map((item) => `Added allocation: ${describeAllocation(item)}`),
+    ...(diff.allocations_removed || []).map((item) => `Removed allocation: ${describeAllocation(item)}`),
+    ...(diff.allocations_changed || []).map((item) =>
+      `Updated allocation: ${describeAllocation(item.before)} → ${describeAllocation(item.after)}`
+    ),
+  ];
+  const eventCount = (diff.events_added || []).length;
+  if (eventCount) changes.push(`Added ${eventCount} audit event${eventCount === 1 ? "" : "s"}.`);
+  if (!changes.length) changes.push("No allocation or audit records changed.");
+
+  return `<h3>Database changes</h3>
+    <ul class="state-change-list">${changes.map((change) => `<li>${esc(change)}</li>`).join("")}</ul>
+    <details class="raw-state-diff"><summary>View raw state diff</summary><pre>${esc(JSON.stringify(diff, null, 2))}</pre></details>`;
+}
+
 function renderScenarioList() {
   if (!state.data) return;
   const visible = state.data.scenarios.filter(matchesFilter);
@@ -183,7 +202,7 @@ function renderScenarioList() {
 
   $("#scenario-list").innerHTML = visible
     .map((s) => {
-      const openAttr = state.expandedAll || !s.passed ? " open" : "";
+      const openAttr = state.expandedAll ? " open" : "";
       const pill = s.passed
         ? `<span class="pill pass">PASS</span>`
         : `<span class="pill fail">FAIL</span>`;
@@ -207,9 +226,7 @@ function renderScenarioList() {
         .join("");
 
       const capHtml = renderCapacityTimeline(s.capacity_timeline);
-      const diffHtml = s.state_diff
-        ? `<h3>Database state diff</h3><pre>${esc(JSON.stringify(s.state_diff, null, 2))}</pre>`
-        : "";
+      const diffHtml = s.state_diff ? renderStateChanges(s.state_diff) : "";
 
       return `
         <details class="scenario"${openAttr}>
@@ -608,5 +625,5 @@ function wireEvents() {
 
 initTheme();
 wireEvents();
-loadSample("naive");
+loadSample("safe");
 
