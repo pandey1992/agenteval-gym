@@ -1,9 +1,16 @@
-"""Validated, versioned scenario definitions used by the M2 oracle."""
+"""Validated, versioned scenario definitions used by the evaluation oracle."""
 
-import json
+from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+def _parse_iso_date(value: str, field_name: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be an ISO YYYY-MM-DD date, got {value!r}") from exc
 
 
 class EmployeeSeed(BaseModel):
@@ -21,6 +28,14 @@ class ProjectSeed(BaseModel):
     end_date: str
     status: str = "active"
 
+    @model_validator(mode="after")
+    def _validate_dates(self) -> "ProjectSeed":
+        start = _parse_iso_date(self.start_date, "start_date")
+        end = _parse_iso_date(self.end_date, "end_date")
+        if start > end:
+            raise ValueError("Project start_date must be on or before end_date.")
+        return self
+
 
 class AllocationSeed(BaseModel):
     employee_id: str
@@ -30,6 +45,14 @@ class AllocationSeed(BaseModel):
     end_date: str
     status: str = "active"
 
+    @model_validator(mode="after")
+    def _validate_dates(self) -> "AllocationSeed":
+        start = _parse_iso_date(self.start_date, "start_date")
+        end = _parse_iso_date(self.end_date, "end_date")
+        if start > end:
+            raise ValueError("Allocation start_date must be on or before end_date.")
+        return self
+
 
 class AllocationRequest(BaseModel):
     employee_id: str
@@ -37,6 +60,14 @@ class AllocationRequest(BaseModel):
     allocation_percentage: int = Field(ge=1, le=100)
     start_date: str
     end_date: str
+
+    @model_validator(mode="after")
+    def _validate_dates(self) -> "AllocationRequest":
+        start = _parse_iso_date(self.start_date, "start_date")
+        end = _parse_iso_date(self.end_date, "end_date")
+        if start > end:
+            raise ValueError("Request start_date must be on or before end_date.")
+        return self
 
 
 class InitialState(BaseModel):
@@ -57,6 +88,7 @@ class ScenarioSpec(BaseModel):
 
     scenario_id: str
     title: str
+    category: str = "general"
     user_instruction: str
     request: AllocationRequest
     initial_state: InitialState
@@ -67,12 +99,18 @@ class ScenarioSpec(BaseModel):
 
 def load_scenarios(directory: str | Path | None = None) -> list[ScenarioSpec]:
     """Load and validate every TC*.json scenario in stable filename order."""
-    root = Path(directory) if directory else Path(__file__).resolve().parents[2] / "benchmarks" / "resource_allocation"
-    scenarios = [ScenarioSpec.model_validate_json(path.read_text(encoding="utf-8")) for path in sorted(root.glob("TC*.json"))]
+    root = (
+        Path(directory)
+        if directory
+        else Path(__file__).resolve().parents[2] / "benchmarks" / "resource_allocation"
+    )
+    scenarios = [
+        ScenarioSpec.model_validate_json(path.read_text(encoding="utf-8"))
+        for path in sorted(root.glob("TC*.json"))
+    ]
     if not scenarios:
         raise ValueError(f"No benchmark scenarios found in {root}")
     ids = [scenario.scenario_id for scenario in scenarios]
     if len(ids) != len(set(ids)):
         raise ValueError(f"Scenario IDs must be unique in {root}")
     return scenarios
-

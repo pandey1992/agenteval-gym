@@ -1,11 +1,26 @@
 [project]
 name = "agenteval-gym"
 version = "0.1.0"
-description = "A local-first pytest toolkit for evaluating AI agents against stateful business workflows."
+description = "Deterministic pytest harness for evaluating AI agents against stateful business workflows, database invariants, and fault-injected retries."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+keywords = ["ai-agents", "evaluation", "pytest", "benchmark", "fault-injection", "idempotency"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = ["fastapi>=0.115,<1.0", "sqlalchemy>=2.0,<3.0", "uvicorn>=0.30,<1.0"]
+
+[project.scripts]
+agenteval = "agenteval.cli:main"
 
 [project.entry-points.pytest11]
 agenteval_gym = "agenteval.pytest_plugin"

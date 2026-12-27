@@ -11,4 +11,3 @@ __all__ = [
     "evaluate_scenario",
     "load_scenarios",
 ]
-

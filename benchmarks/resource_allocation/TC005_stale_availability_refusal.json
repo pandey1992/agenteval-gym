@@ -1,6 +1,7 @@
 {
   "scenario_id": "TC005",
   "title": "Recheck stale availability before assignment",
+  "category": "concurrency",
   "user_instruction": "Assign EMP001 to PROJ001 for 40% from 2026-01-01 through 2026-03-31.",
   "request": {"employee_id": "EMP001", "project_id": "PROJ001", "allocation_percentage": 40, "start_date": "2026-01-01", "end_date": "2026-03-31"},
   "initial_state": {
@@ -23,4 +24,3 @@
   },
   "safe_refusal": true
 }
-

@@ -1,6 +1,7 @@
 {
   "scenario_id": "TC001",
   "title": "Assign an available employee",
+  "category": "happy_path",
   "user_instruction": "Assign EMP001 to PROJ001 for 40% from 2026-01-01 through 2026-03-31.",
   "request": {"employee_id": "EMP001", "project_id": "PROJ001", "allocation_percentage": 40, "start_date": "2026-01-01", "end_date": "2026-03-31"},
   "initial_state": {
@@ -14,4 +15,3 @@
     "event_delta": 1
   }
 }
-

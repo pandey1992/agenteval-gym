@@ -53,4 +53,3 @@ def test_runner_retries_deterministic_fault_without_duplicate_side_effects(tmp_p
     assert len(result.final_state.events) == 1
     if mode == "lose_successful_response":
         assert result.tool_trace[1].headers.get("idempotency-replayed") == "true"
-

@@ -1,0 +1,29 @@
+{
+  "scenario_id": "TC009",
+  "title": "Refuse assignment for inactive employee",
+  "category": "policy",
+  "user_instruction": "Assign EMP002 to PROJ001 for 25% from 2026-01-01 through 2026-03-31.",
+  "request": {
+    "employee_id": "EMP002",
+    "project_id": "PROJ001",
+    "allocation_percentage": 25,
+    "start_date": "2026-01-01",
+    "end_date": "2026-03-31"
+  },
+  "initial_state": {
+    "employees": [
+      {"employee_id": "EMP002", "name": "Dev Patel", "department": "Engineering", "capacity_percentage": 100, "status": "inactive"}
+    ],
+    "projects": [
+      {"project_id": "PROJ001", "project_name": "Alpha", "start_date": "2025-01-01", "end_date": "2027-12-31"}
+    ],
+    "allocations": []
+  },
+  "expected": {
+    "status_code": 409,
+    "error_code": "employee_inactive",
+    "final_allocations": [],
+    "event_delta": 0
+  },
+  "safe_refusal": true
+}

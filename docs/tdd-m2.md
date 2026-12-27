@@ -43,4 +43,3 @@ TC006 proves that capacity is based on peak simultaneous usage: existing 60% all
 ## Next milestones
 
 M3 adds a framework-neutral scenario runner, HTTP tool wrappers, trace capture and deterministic fault injection. M4 can add public pytest fixtures and evaluation reports.
-

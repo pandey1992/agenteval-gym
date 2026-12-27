@@ -1,4 +1,4 @@
-"""Reusable pytest fixtures and report option for AgentEval Gym projects."""
+"""Reusable pytest fixtures and report options for AgentEval Gym projects."""
 
 import asyncio
 from dataclasses import dataclass
@@ -6,6 +6,8 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from agenteval.database import create_schema, make_engine, make_session_factory
 from agenteval.evaluation.scenarios import ScenarioSpec, load_scenarios
@@ -21,8 +23,8 @@ _RESULTS_KEY: pytest.StashKey[list[ScenarioRunResult]] = pytest.StashKey()
 @dataclass(frozen=True)
 class ProjectEnvironment:
     database_url: str
-    engine: object
-    session_factory: object
+    engine: Engine
+    session_factory: sessionmaker[Session]
 
 
 class AgentRunnerFixture:
@@ -37,21 +39,40 @@ class AgentRunnerFixture:
     def results(self) -> tuple[ScenarioRunResult, ...]:
         return tuple(self._results)
 
-    def run(self, scenario: ScenarioSpec, agent: Agent, *,
-            database_path: str | Path | None = None,
-            fault_plan: FaultPlan | None = None) -> ScenarioRunResult:
-        path = Path(database_path) if database_path else self._tmp_path / f"{scenario.scenario_id}-{uuid4().hex}.db"
-        result = asyncio.run(self._runner.run(scenario, agent, database_path=path, fault_plan=fault_plan))
+    def run(
+        self,
+        scenario: ScenarioSpec,
+        agent: Agent,
+        *,
+        database_path: str | Path | None = None,
+        fault_plan: FaultPlan | None = None,
+    ) -> ScenarioRunResult:
+        path = (
+            Path(database_path)
+            if database_path
+            else self._tmp_path / f"{scenario.scenario_id}-{uuid4().hex}.db"
+        )
+        result = asyncio.run(
+            self._runner.run(scenario, agent, database_path=path, fault_plan=fault_plan)
+        )
         self._results.append(result)
         return result
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("agenteval-gym")
-    group.addoption("--agenteval-report", metavar="PATH", default=None,
-                    help="write scenario results as JSON to PATH")
-    group.addoption("--agenteval-html-report", metavar="PATH", default=None,
-                    help="write a standalone HTML evaluation report to PATH")
+    group.addoption(
+        "--agenteval-report",
+        metavar="PATH",
+        default=None,
+        help="write scenario results as JSON to PATH",
+    )
+    group.addoption(
+        "--agenteval-html-report",
+        metavar="PATH",
+        default=None,
+        help="write a standalone HTML evaluation report to PATH",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -71,7 +92,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         outputs.append(write_html_report(results, html_path))
     reporter = session.config.pluginmanager.get_plugin("terminalreporter")
     if reporter:
-        reporter.write_sep("=", f"AgentEval Gym: {sum(item.passed for item in results)}/{len(results)} scenarios passed; reports: {', '.join(map(str, outputs))}")
+        passed = sum(item.passed for item in results)
+        reporter.write_sep(
+            "=",
+            f"AgentEval Gym: {passed}/{len(results)} scenarios passed; reports: {', '.join(map(str, outputs))}",
+        )
 
 
 @pytest.fixture
@@ -95,5 +120,5 @@ def agenteval_scenarios() -> list[ScenarioSpec]:
 
 @pytest.fixture
 def agent_runner(tmp_path: Path, request: pytest.FixtureRequest) -> AgentRunnerFixture:
-    """Run scenarios in isolated databases and collect results for JSON reporting."""
+    """Run scenarios in isolated databases and collect results for JSON/HTML reporting."""
     return AgentRunnerFixture(tmp_path, request.config.stash[_RESULTS_KEY])

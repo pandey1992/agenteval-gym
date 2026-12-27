@@ -28,4 +28,3 @@ The `project_env` fixture creates a fresh file database in pytest's `tmp_path`, 
 
 ## Later milestones
 M2 defines the deterministic oracle and initial benchmark scenarios. Agent adapters, general scenario execution, fault injection, traces and reports remain later work.
-

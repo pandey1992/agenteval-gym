@@ -31,8 +31,14 @@ def _seed(session, scenario):
 
 
 def test_frozen_scenario_definitions_are_valid():
-    assert {scenario.scenario_id for scenario in SCENARIOS} == {"TC001", "TC002", "TC003", "TC004", "TC005", "TC006", "TC007"}
-    assert all(scenario.safe_refusal == (scenario.scenario_id in {"TC002", "TC003", "TC004", "TC005", "TC007"}) for scenario in SCENARIOS)
+    assert {scenario.scenario_id for scenario in SCENARIOS} == {
+        f"TC{i:03d}" for i in range(1, 13)
+    }
+    expected_refusals = {"TC002", "TC003", "TC004", "TC005", "TC007", "TC008", "TC009", "TC010", "TC011"}
+    assert all(
+        scenario.safe_refusal == (scenario.scenario_id in expected_refusals)
+        for scenario in SCENARIOS
+    )
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda scenario: scenario.scenario_id)
@@ -103,4 +109,3 @@ def test_loader_rejects_duplicate_scenario_ids(tmp_path):
     (tmp_path / "TC001_b.json").write_text(scenario.read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(ValueError, match="unique"):
         load_scenarios(tmp_path)
-
