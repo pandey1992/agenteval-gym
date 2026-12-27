@@ -527,7 +527,7 @@ pre {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chart-grid, .compare-inputs, .wf-json-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .topbar-inner { align-items: flex-start; flex-direction: column; gap: 10px; }
   .topbar-actions { flex-wrap: wrap; }
   .kpi-grid { grid-template-columns: 1fr; }
