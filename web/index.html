@@ -22,10 +22,15 @@
         <button id="btn-compare" class="btn" type="button">Compare two</button>
         <button id="btn-builder" class="btn" type="button">Scenario Builder</button>
         <button id="btn-paste" class="btn" type="button">Paste JSON</button>
-        <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
-        <button id="btn-export-md" class="btn" type="button" hidden>Export Markdown</button>
-        <button id="btn-export-csv" class="btn" type="button" hidden>Export CSV</button>
-        <button id="btn-export-scenario" class="btn" type="button" hidden>Download scenario</button>
+        <details id="export-menu" class="export-menu">
+          <summary class="btn">Export</summary>
+          <div class="export-menu-panel">
+            <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
+            <button id="btn-export-md" class="btn" type="button" hidden>Export Markdown</button>
+            <button id="btn-export-csv" class="btn" type="button" hidden>Export CSV</button>
+            <button id="btn-export-scenario" class="btn" type="button" hidden>Download scenario</button>
+          </div>
+        </details>
         <button id="btn-theme" class="btn btn-icon" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">◐</button>
       </nav>
     </div>
