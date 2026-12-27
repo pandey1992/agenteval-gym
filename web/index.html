@@ -3,52 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AgentEval Gym — Trace Evaluator</title>
-  <meta name="description" content="Upload AI agent traces or AgentEval Gym JSON reports for instant deterministic evaluation, peak-capacity timelines, and retry-safety inspection. Runs 100% locally in your browser.">
+  <title>AgentEval Gym — QA for Stateful AI Agents</title>
+  <meta name="description" content="Evaluate AI agents against stateful business workflows. Inspect tool calls, database invariants, capacity, and retry safety with deterministic local checks.">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="top">
     <div class="topbar-inner">
-      <div class="brand">
+      <a class="brand" href="#top" aria-label="AgentEval Gym home">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" class="brand-mark">
           <rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
           <path d="M7 13l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <span class="brand-name">AgentEval Gym</span>
-        <span class="privacy-chip">Local-only · no uploads</span>
-      </div>
-      <nav class="topbar-actions" aria-label="Workspace actions">
-        <button id="btn-compare" class="btn" type="button">Compare two</button>
-        <button id="btn-builder" class="btn" type="button">Scenario Builder</button>
-        <button id="btn-paste" class="btn" type="button">Paste JSON</button>
-        <details id="export-menu" class="export-menu">
-          <summary class="btn">Export</summary>
-          <div class="export-menu-panel">
-            <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
-            <button id="btn-export-md" class="btn" type="button" hidden>Export Markdown</button>
-            <button id="btn-export-csv" class="btn" type="button" hidden>Export CSV</button>
-            <button id="btn-export-scenario" class="btn" type="button" hidden>Download scenario</button>
-          </div>
-        </details>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#checks">What we check</a>
+        <a href="#workspace">Evaluator</a>
+        <button id="btn-builder" class="btn btn-primary nav-cta" type="button">Build a scenario</button>
         <button id="btn-theme" class="btn btn-icon" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">◐</button>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <section class="intro-bar">
-      <div>
-        <h1>Trace evaluator</h1>
-        <p class="subtitle">Drop an AgentEval Gym JSON report or any raw tool-call trace to inspect invariants, retry idempotency, and peak daily capacity in your browser.</p>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Local-first agent quality assurance</p>
+        <h1 id="hero-title">Check what your agent changed, not just what it said.</h1>
+        <p class="hero-lede">AgentEval Gym tests AI agents against stateful business workflows. Follow every tool call, verify database invariants, and catch unsafe retries before they reach users.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary hero-primary" href="#workspace">Review an evaluation <span aria-hidden="true">↓</span></a>
+          <button class="btn hero-secondary" type="button" data-sample="safe">Explore the safe sample</button>
+        </div>
+        <div class="hero-trust"><span>Deterministic checks</span><span>Runs in your browser</span><span>No LLM judge</span></div>
       </div>
-      <div class="sample-pills" aria-label="Sample datasets">
-        <span class="muted sample-label">Samples:</span>
-        <button class="chip" type="button" data-sample="safe">Safe (12/12)</button>
-        <button class="chip" type="button" data-sample="naive">Naive (9/12)</button>
-        <button class="chip" type="button" data-sample="raw">Raw trace</button>
+      <aside class="hero-card" aria-label="How AgentEval Gym evaluates an agent">
+        <div class="hero-card-top"><span class="hero-card-mark" aria-hidden="true">✓</span><span>The safety check</span><span class="hero-card-tag">Before / after</span></div>
+        <h2>Did the workflow finish safely?</h2>
+        <p>A successful HTTP response is only one part of the answer.</p>
+        <ol class="hero-check-list">
+          <li><span>01</span><div><strong>Tool behavior</strong><small>What the agent called and received</small></div><span class="hero-check">✓</span></li>
+          <li><span>02</span><div><strong>Business invariants</strong><small>Capacity, dates, and valid records</small></div><span class="hero-check">✓</span></li>
+          <li><span>03</span><div><strong>Side effects</strong><small>What changed in the database</small></div><span class="hero-check">✓</span></li>
+        </ol>
+        <div class="hero-card-foot"><span class="live-dot"></span> Oracle checks use state and explicit rules</div>
+      </aside>
+    </section>
+
+    <section id="how-it-works" class="explain-section" aria-labelledby="how-title">
+      <div class="section-heading"><p class="eyebrow">A practical QA loop</p><h2 id="how-title">From agent run to a reviewable result</h2><p>Use your own trace or start with a benchmark sample. The report turns raw tool activity into checks your team can discuss and reproduce.</p></div>
+      <div class="steps-grid">
+        <article class="info-card"><span class="card-number">01</span><h3>Bring a run</h3><p>Upload an AgentEval report or a raw tool-call trace. Samples are included if you want to look around first.</p></article>
+        <article class="info-card"><span class="card-number">02</span><h3>Inspect the evidence</h3><p>Review outcomes, invariant checks, capacity over time, retries, and the database changes behind each verdict.</p></article>
+        <article class="info-card"><span class="card-number">03</span><h3>Share the findings</h3><p>Compare a baseline with a candidate, then export a readable summary or spreadsheet-ready results.</p></article>
       </div>
     </section>
+
+    <section id="checks" class="checks-section" aria-labelledby="checks-title">
+      <div class="section-heading section-heading-row"><div><p class="eyebrow">What gets tested</p><h2 id="checks-title">Agent quality is more than a 200 response</h2></div><p>Each verdict is grounded in a trace and the state before and after the workflow.</p></div>
+      <div class="checks-grid">
+        <article class="check-card"><span class="check-icon" aria-hidden="true">↗</span><div><h3>Tool-call success</h3><p>Did the agent use the right operation, handle the response, and reach the expected outcome?</p></div></article>
+        <article class="check-card"><span class="check-icon" aria-hidden="true">◇</span><div><h3>Stateful invariants</h3><p>Did allocations stay within capacity, dates stay in range, and unrelated records remain untouched?</p></div></article>
+        <article class="check-card"><span class="check-icon" aria-hidden="true">↻</span><div><h3>Failure and retry safety</h3><p>After a fault or lost response, did the agent recover without creating duplicate side effects?</p></div></article>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace-section" aria-labelledby="workspace-title">
+      <div class="workspace-heading"><div><p class="eyebrow">Interactive report</p><h2 id="workspace-title">Evaluation workspace</h2><p>Choose a sample, upload a report, or paste a trace to inspect a run.</p></div><div class="sample-pills" aria-label="Sample datasets"><span class="sample-label">Try a sample</span><button class="chip" type="button" data-sample="safe">Safe · 12/12</button><button class="chip" type="button" data-sample="naive">Naive · 9/12</button><button class="chip" type="button" data-sample="raw">Raw trace</button></div></div>
+      <div class="workspace-toolbar"><div><strong>Review a trace</strong><span>Files stay in this browser.</span></div><div class="workspace-actions"><button id="btn-compare" class="btn" type="button">Compare runs</button><button id="btn-paste" class="btn" type="button">Paste trace</button><details id="export-menu" class="export-menu"><summary class="btn">Export</summary><div class="export-menu-panel"><button id="btn-export" class="btn" type="button" hidden>Export JSON</button><button id="btn-export-md" class="btn" type="button" hidden>Export Markdown</button><button id="btn-export-csv" class="btn" type="button" hidden>Export CSV</button><button id="btn-export-scenario" class="btn" type="button" hidden>Download scenario</button></div></details></div></div>
 
     <section id="drop-zone" class="dropzone" tabindex="0" role="button" aria-label="Upload JSON trace file">
       <input id="file-input" type="file" accept=".json,application/json" hidden>
@@ -65,7 +89,8 @@
 
     <div id="error-banner" class="banner error-banner" role="alert" hidden></div>
 
-    <section id="compare-panel" class="compare-panel" hidden>
+    <section id="compare-panel" class="compare-panel" hidden aria-labelledby="compare-title">
+      <div class="section-heading"><p class="eyebrow">Side-by-side QA</p><h2 id="compare-title">Compare agent runs</h2><p>See which scenarios improved, regressed, or stayed the same.</p></div>
       <div class="compare-inputs">
         <div class="compare-slot">
           <div class="slot-head">
@@ -92,6 +117,7 @@
     </section>
 
     <section id="dashboard" hidden>
+      <div class="report-section-heading"><div><p class="eyebrow">Run overview</p><h3>At a glance</h3></div><p>Outcome and invariant results for the selected dataset.</p></div>
       <div class="source-meta">
         <span id="dataset-badge" class="badge neutral"></span>
         <span id="dataset-label" class="mono"></span>
@@ -116,6 +142,7 @@
         </article>
       </section>
 
+      <div class="report-section-heading scenario-section-heading"><div><p class="eyebrow">Trace evidence</p><h3>Scenario details</h3></div><p>Open a scenario to inspect its calls, checks, capacity timeline, and state changes.</p></div>
       <section class="controls">
         <div class="filter-tabs" role="tablist" aria-label="Filter scenarios">
           <button class="tab active" type="button" data-filter="all">All</button>
@@ -137,11 +164,17 @@
       <section id="scenario-list" class="scenario-list" aria-live="polite"></section>
     </section>
 
+    </section>
+
+    <section id="about" class="about-section" aria-labelledby="about-title">
+      <div class="about-mark" aria-hidden="true">AG</div>
+      <div><p class="eyebrow">About AgentEval Gym</p><h2 id="about-title">Evidence-based testing for stateful agents</h2><p>AgentEval Gym is a local-first pytest toolkit and report viewer for evaluating AI agents against business workflows. It checks expected responses alongside database state and explicit safety invariants, so a clean HTTP status can’t hide an unsafe write. The browser report and scenario simulator run locally; no API key or LLM judge is required.</p></div>
+      <a class="about-link" href="https://github.com/pandey1992/agenteval-gym" target="_blank" rel="noreferrer">Read the source <span aria-hidden="true">↗</span></a>
+    </section>
+
     <footer class="footer">
-      <span>Generated by AgentEval Gym · deterministic SQLite &amp; trace checks, no LLM judge.</span>
-      <span class="muted">
-        Generate locally: <code>uv run agenteval run --agent safe --fault lose_successful_response --json report.json</code>
-      </span>
+      <span>AgentEval Gym · Local-first QA for stateful AI agents</span>
+      <span class="muted">Deterministic state checks · No LLM judge · <a href="https://github.com/pandey1992/agenteval-gym" target="_blank" rel="noreferrer">GitHub</a></span>
     </footer>
   </main>
 
