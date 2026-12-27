@@ -20,8 +20,17 @@
       </div>
       <nav class="topbar-actions" aria-label="Workspace actions">
         <button id="btn-compare" class="btn" type="button">Compare two</button>
+        <button id="btn-builder" class="btn" type="button">Scenario Builder</button>
         <button id="btn-paste" class="btn" type="button">Paste JSON</button>
-        <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
+        <details id="export-menu" class="export-menu">
+          <summary class="btn">Export</summary>
+          <div class="export-menu-panel">
+            <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
+            <button id="btn-export-md" class="btn" type="button" hidden>Export Markdown</button>
+            <button id="btn-export-csv" class="btn" type="button" hidden>Export CSV</button>
+            <button id="btn-export-scenario" class="btn" type="button" hidden>Download scenario</button>
+          </div>
+        </details>
         <button id="btn-theme" class="btn btn-icon" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">◐</button>
       </nav>
     </div>
@@ -151,6 +160,32 @@
     </form>
   </dialog>
 
+  <dialog id="builder-dialog" class="modal builder-modal">
+    <form id="builder-form" class="modal-form">
+      <div class="modal-head"><div><h2>Scenario Builder</h2><p class="muted small">Describe a booking and existing allocations. The simulation runs in this browser.</p></div><button id="builder-close" class="btn btn-sm" type="button">Close</button></div>
+      <div class="builder-grid">
+        <label>Scenario title<input name="title" value="QA allocation check" maxlength="120"></label>
+        <label>Employee ID<input name="employee_id" value="EMP001" required></label>
+        <label>Employee capacity (%)<input name="employee_capacity" type="number" min="1" max="100" value="100" required></label>
+        <label>Employee status<select name="employee_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="missing">Missing</option></select></label>
+        <label>Project ID<input name="project_id" value="PROJ001" required></label>
+        <label>Project status<select name="project_status"><option value="active">Active</option><option value="inactive">Inactive</option><option value="missing">Missing</option></select></label>
+        <label>Project starts<input name="project_start" type="date" value="2026-01-01" required></label>
+        <label>Project ends<input name="project_end" type="date" value="2026-12-31" required></label>
+        <label>Requested allocation (%)<input name="request_percentage" type="number" min="1" max="100" value="40" required></label>
+        <label>Request starts<input name="request_start" type="date" value="2026-01-01" required></label>
+        <label>Request ends<input name="request_end" type="date" value="2026-03-31" required></label>
+        <label>Agent behavior<select name="agent_mode"><option value="safe">Checks before writing</option><option value="naive">Writes without checks</option></select></label>
+        <label>Fault simulation<select name="fault_mode"><option value="none">None</option><option value="fail_before_call">Service unavailable before save</option><option value="lose_successful_response">Response lost after save</option></select></label>
+      </div>
+      <div class="builder-alloc-head"><h3>Existing allocations</h3><button id="builder-add-allocation" class="btn btn-sm" type="button">Add allocation</button></div>
+      <div id="builder-allocations"></div>
+      <div id="builder-error" class="banner error-banner" role="alert" hidden></div>
+      <div class="modal-actions"><button id="builder-run" class="btn btn-primary" type="submit">Run scenario</button></div>
+    </form>
+  </dialog>
+
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+

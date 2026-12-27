@@ -5,6 +5,12 @@ import {
   renderWaterfall,
 } from "./charts.js";
 import { compareEvaluations, evaluateUpload } from "./evaluator.js";
+import {
+  buildCompareMarkdown,
+  buildCsvReport,
+  buildMarkdownSummary,
+  runInteractiveScenario,
+} from "./human.js";
 
 const SAMPLES = {
   safe: { url: "./samples/safe-report.json", label: "SafeAgent · lose_successful_response" },
@@ -54,6 +60,7 @@ const state = {
   compareMode: false,
   baseline: null,
   candidate: null,
+  builtScenario: null,
   expandedAll: false,
 };
 
@@ -249,6 +256,9 @@ function renderDashboard() {
   showError("");
   $("#dashboard").hidden = state.compareMode;
   $("#btn-export").hidden = false;
+  $("#btn-export-md").hidden = false;
+  $("#btn-export-csv").hidden = false;
+  $("#btn-export-scenario").hidden = !state.builtScenario;
 
   const kindMap = {
     raw_trace: "client-side trace eval",
@@ -495,6 +505,76 @@ function wireEvents() {
     a.download = "agenteval-evaluated.json";
     a.click();
     URL.revokeObjectURL(a.href);
+    $("#export-menu").open = false;
+  });
+
+  const download = (filename, content, type) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    $("#export-menu").open = false;
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+  $("#btn-export-md").addEventListener("click", () => {
+    if (!state.data) return;
+    const markdown = state.compareMode && state.baseline && state.candidate
+      ? buildCompareMarkdown(compareEvaluations(state.baseline, state.candidate))
+      : buildMarkdownSummary(state.data);
+    download("agenteval-qa-summary.md", markdown, "text/markdown;charset=utf-8");
+  });
+  $("#btn-export-csv").addEventListener("click", () => {
+    const dataset = state.compareMode ? state.candidate : state.data;
+    if (dataset) download("agenteval-scenarios.csv", buildCsvReport(dataset), "text/csv;charset=utf-8");
+  });
+  $("#btn-export-scenario").addEventListener("click", () => {
+    if (state.builtScenario) download("agenteval-custom-scenario.json", JSON.stringify(state.builtScenario, null, 2), "application/json");
+  });
+
+  const builder = $("#builder-dialog");
+  const allocationList = $("#builder-allocations");
+  const addAllocationRow = (value = {}) => {
+    const row = document.createElement("div");
+    row.className = "builder-allocation-row";
+    row.innerHTML = `<label>Project ID<input data-field="project_id" value="${esc(value.project_id || "PROJ002")}" required></label>
+      <label>Allocation (%)<input data-field="allocation_percentage" type="number" min="1" max="100" value="${Number(value.allocation_percentage || 50)}" required></label>
+      <label>Starts<input data-field="start_date" type="date" value="${esc(value.start_date || "2026-01-01")}" required></label>
+      <label>Ends<input data-field="end_date" type="date" value="${esc(value.end_date || "2026-03-31")}" required></label>
+      <button class="btn btn-sm" type="button" data-remove-allocation>Remove</button>`;
+    row.querySelector("[data-remove-allocation]").addEventListener("click", () => row.remove());
+    allocationList.append(row);
+  };
+  $("#btn-builder").addEventListener("click", () => builder.showModal());
+  $("#builder-close").addEventListener("click", () => builder.close());
+  $("#builder-add-allocation").addEventListener("click", () => addAllocationRow());
+  $("#builder-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form).entries());
+    values.existing_allocations = [...allocationList.querySelectorAll(".builder-allocation-row")].map((row) => {
+      const allocation = Object.fromEntries([...row.querySelectorAll("[data-field]")].map((input) => [input.dataset.field, input.value]));
+      allocation.allocation_percentage = Number(allocation.allocation_percentage);
+      return allocation;
+    });
+    values.employee_capacity = Number(values.employee_capacity);
+    values.request_percentage = Number(values.request_percentage);
+    const error = $("#builder-error");
+    try {
+      const result = runInteractiveScenario(values);
+      state.data = result.evaluated;
+      state.builtScenario = result.scenarioSpec;
+      state.compareMode = false;
+      $("#btn-compare").classList.remove("active");
+      $("#compare-panel").hidden = true;
+      document.querySelectorAll("[data-sample]").forEach((item) => item.classList.remove("active"));
+      renderDashboard();
+      error.hidden = true;
+      builder.close();
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    }
   });
 
   const dialog = $("#paste-dialog");
@@ -529,3 +609,4 @@ function wireEvents() {
 initTheme();
 wireEvents();
 loadSample("naive");
+
