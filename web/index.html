@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AgentEval Gym — Trace Evaluator</title>
+  <meta name="description" content="Upload AI agent traces or AgentEval Gym JSON reports for instant deterministic evaluation, peak-capacity timelines, and retry-safety inspection. Runs 100% locally in your browser.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" class="brand-mark">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M7 13l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name">AgentEval Gym</span>
+        <span class="privacy-chip">Local-only · no uploads</span>
+      </div>
+      <nav class="topbar-actions" aria-label="Workspace actions">
+        <button id="btn-compare" class="btn" type="button">Compare two</button>
+        <button id="btn-paste" class="btn" type="button">Paste JSON</button>
+        <button id="btn-export" class="btn" type="button" hidden>Export JSON</button>
+        <button id="btn-theme" class="btn btn-icon" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">◐</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro-bar">
+      <div>
+        <h1>Trace evaluator</h1>
+        <p class="subtitle">Drop an AgentEval Gym JSON report or any raw tool-call trace to inspect invariants, retry idempotency, and peak daily capacity in your browser.</p>
+      </div>
+      <div class="sample-pills" aria-label="Sample datasets">
+        <span class="muted sample-label">Samples:</span>
+        <button class="chip" type="button" data-sample="safe">Safe (12/12)</button>
+        <button class="chip" type="button" data-sample="naive">Naive (9/12)</button>
+        <button class="chip" type="button" data-sample="raw">Raw trace</button>
+      </div>
+    </section>
+
+    <section id="drop-zone" class="dropzone" tabindex="0" role="button" aria-label="Upload JSON trace file">
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+      <div class="dropzone-inner">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <strong>Drop a trace or report JSON file</strong>
+          <span class="muted"> · or click to browse · supports schema v1/v2 reports, <code>{ tool_trace }</code>, or raw call arrays</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="error-banner" class="banner error-banner" role="alert" hidden></div>
+
+    <section id="compare-panel" class="compare-panel" hidden>
+      <div class="compare-inputs">
+        <div class="compare-slot">
+          <div class="slot-head">
+            <span class="muted slot-label">Baseline (A)</span>
+            <div class="slot-actions">
+              <button class="btn btn-sm" type="button" data-compare-sample="naive" data-slot="baseline">Use Naive</button>
+              <label class="btn btn-sm">Upload<input type="file" accept=".json,application/json" data-slot-file="baseline" hidden></label>
+            </div>
+          </div>
+          <div id="baseline-name" class="slot-name mono muted">None selected</div>
+        </div>
+        <div class="compare-slot">
+          <div class="slot-head">
+            <span class="muted slot-label">Candidate (B)</span>
+            <div class="slot-actions">
+              <button class="btn btn-sm" type="button" data-compare-sample="safe" data-slot="candidate">Use Safe</button>
+              <label class="btn btn-sm">Upload<input type="file" accept=".json,application/json" data-slot-file="candidate" hidden></label>
+            </div>
+          </div>
+          <div id="candidate-name" class="slot-name mono muted">None selected</div>
+        </div>
+      </div>
+      <div id="compare-results"></div>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="source-meta">
+        <span id="dataset-badge" class="badge neutral"></span>
+        <span id="dataset-label" class="mono"></span>
+      </div>
+
+      <section id="kpi-grid" class="kpi-grid" aria-label="Evaluation metrics"></section>
+
+      <section class="chart-grid">
+        <article class="card">
+          <div class="card-head">
+            <h2>Results by category</h2>
+            <span class="muted small">Pass vs fail count</span>
+          </div>
+          <div id="category-chart"></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h2>HTTP &amp; retry breakdown</h2>
+            <span class="muted small">4xx can be an expected refusal</span>
+          </div>
+          <div id="http-chart"></div>
+        </article>
+      </section>
+
+      <section class="controls">
+        <div class="filter-tabs" role="tablist" aria-label="Filter scenarios">
+          <button class="tab active" type="button" data-filter="all">All</button>
+          <button class="tab" type="button" data-filter="failed">Failed</button>
+          <button class="tab" type="button" data-filter="passed">Passed</button>
+          <button class="tab" type="button" data-filter="faulted">Faulted</button>
+          <button class="tab" type="button" data-filter="refusals">Refusals</button>
+          <button class="tab" type="button" data-filter="wasted">Wasted writes</button>
+        </div>
+        <div class="filter-right">
+          <select id="category-filter" aria-label="Filter by category">
+            <option value="all">All categories</option>
+          </select>
+          <input id="search-input" type="search" placeholder="Search ID, title, error…" aria-label="Search scenarios">
+          <button id="btn-expand-all" class="btn btn-sm" type="button">Expand all</button>
+        </div>
+      </section>
+
+      <section id="scenario-list" class="scenario-list" aria-live="polite"></section>
+    </section>
+
+    <footer class="footer">
+      <span>Generated by AgentEval Gym · deterministic SQLite &amp; trace checks, no LLM judge.</span>
+      <span class="muted">
+        Generate locally: <code>uv run agenteval run --agent safe --fault lose_successful_response --json report.json</code>
+      </span>
+    </footer>
+  </main>
+
+  <dialog id="paste-dialog" class="modal">
+    <form method="dialog" class="modal-form">
+      <div class="modal-head">
+        <h2>Paste trace or report JSON</h2>
+        <button id="btn-close-modal" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <textarea id="paste-textarea" class="paste-area mono" spellcheck="false" placeholder='[{"tool_name": "assign_resource", "arguments": {...}, "status_code": 201}]'></textarea>
+      <div id="paste-error" class="banner error-banner" hidden></div>
+      <div class="modal-actions">
+        <button id="btn-load-example-snippet" class="btn" type="button">Insert snippet</button>
+        <button id="btn-eval-paste" class="btn btn-primary" type="button">Evaluate JSON</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

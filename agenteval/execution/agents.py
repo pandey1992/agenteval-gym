@@ -17,6 +17,7 @@ class ToolCall:
 class AgentRunResult:
     final_message: str
     terminal_response: ToolResponse | None
+    refused: bool = False
 
 
 class Agent(Protocol):
@@ -28,8 +29,13 @@ class Agent(Protocol):
 class ScriptedAgent:
     """Small deterministic agent used to exercise scenarios without model API calls."""
 
-    def __init__(self, calls: Sequence[ToolCall], *, retry_status_codes: tuple[int, ...] = (503,),
-        max_retries: int = 0) -> None:
+    def __init__(
+        self,
+        calls: Sequence[ToolCall],
+        *,
+        retry_status_codes: tuple[int, ...] = (503,),
+        max_retries: int = 0,
+    ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries cannot be negative.")
         self.calls = tuple(calls)
@@ -43,6 +49,9 @@ class ScriptedAgent:
                 terminal = await tools.call(call.name, call.arguments, call.idempotency_key)
                 if terminal.status_code not in self.retry_status_codes or attempt == self.max_retries:
                     break
-        summary = "No tool call was configured." if terminal is None else f"Final tool response: HTTP {terminal.status_code}."
+        summary = (
+            "No tool call was configured."
+            if terminal is None
+            else f"Final tool response: HTTP {terminal.status_code}."
+        )
         return AgentRunResult(summary, terminal)
-

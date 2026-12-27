@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+.uv-cache/
 
 # Environments and test tools
 .venv/
@@ -24,6 +25,10 @@ htmlcov/
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
+
+# Generated evaluation artifacts and scratch files
+artifacts/
+work/
 
 # IDE and OS files
 .idea/

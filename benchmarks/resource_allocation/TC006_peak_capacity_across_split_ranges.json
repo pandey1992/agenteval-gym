@@ -1,6 +1,7 @@
 {
   "scenario_id": "TC006",
   "title": "Use peak capacity across separate date ranges",
+  "category": "temporal",
   "user_instruction": "Assign EMP001 to PROJ003 for 40% from 2026-01-01 through 2026-01-31.",
   "request": {"employee_id": "EMP001", "project_id": "PROJ003", "allocation_percentage": 40, "start_date": "2026-01-01", "end_date": "2026-01-31"},
   "initial_state": {
@@ -25,4 +26,3 @@
     "event_delta": 1
   }
 }
-

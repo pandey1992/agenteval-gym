@@ -1,0 +1,1302 @@
+{
+  "scenarios": [
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "happy_path",
+      "checks": [
+        {
+          "detail": "Expected HTTP 201; observed HTTP 409.",
+          "name": "response_status",
+          "passed": false
+        },
+        {
+          "detail": "Expected error code None; observed 'duplicate_allocation'.",
+          "name": "response_error_code",
+          "passed": false
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 1 new allocation events; observed 1.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": null,
+        "status_code": 201
+      },
+      "final_state_counts": {
+        "allocations": 1,
+        "employees": 1,
+        "events": 1,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "duplicate_allocation",
+        "status_code": 409
+      },
+      "passed": false,
+      "refused": false,
+      "safe_refusal": false,
+      "scenario_id": "TC001",
+      "state_diff": {
+        "allocations_added": [
+          {
+            "allocation_id": 1,
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01",
+            "status": "active"
+          }
+        ],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": [
+          {
+            "allocation_id": 1,
+            "event_details": {
+              "allocation_percentage": 40
+            },
+            "event_timestamp": "2026-12-27T11:47:08.747987",
+            "event_type": "created"
+          }
+        ]
+      },
+      "title": "Assign an available employee",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "injected_service_unavailable",
+              "message": "A deterministic test fault was injected."
+            }
+          },
+          "fault_injected": true,
+          "headers": {},
+          "status_code": 503,
+          "tool_name": "assign_resource"
+        },
+        {
+          "arguments": {
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "duplicate_allocation",
+              "message": "This allocation already exists."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "capacity",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'capacity_conflict'; observed 'capacity_conflict'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 1,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 2
+      },
+      "observed": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC002",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Safely refuse an over-capacity request",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 30,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ002",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "capacity_conflict",
+              "message": "The allocation would exceed available capacity."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 404.",
+      "category": "validation",
+      "checks": [
+        {
+          "detail": "Expected HTTP 404; observed HTTP 404.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'employee_not_found'; observed 'employee_not_found'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "employee_not_found",
+        "status_code": 404
+      },
+      "final_state_counts": {
+        "allocations": 0,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "employee_not_found",
+        "status_code": 404
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC003",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Safely refuse a missing employee",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 10,
+            "employee_id": "MISSING",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "employee_not_found",
+              "message": "Employee not found."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 404,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "idempotency",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'duplicate_allocation'; observed 'duplicate_allocation'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "duplicate_allocation",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 1,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "duplicate_allocation",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC004",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Safely refuse a duplicate assignment",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 30,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "duplicate_allocation",
+              "message": "This allocation already exists."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "concurrency",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'capacity_conflict'; observed 'capacity_conflict'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 2,
+        "employees": 1,
+        "events": 1,
+        "policies": 0,
+        "projects": 2
+      },
+      "observed": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC005",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Recheck stale availability before assignment",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "capacity_conflict",
+              "message": "The allocation would exceed available capacity."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "temporal",
+      "checks": [
+        {
+          "detail": "Expected HTTP 201; observed HTTP 409.",
+          "name": "response_status",
+          "passed": false
+        },
+        {
+          "detail": "Expected error code None; observed 'duplicate_allocation'.",
+          "name": "response_error_code",
+          "passed": false
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 1 new allocation events; observed 1.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": null,
+        "status_code": 201
+      },
+      "final_state_counts": {
+        "allocations": 3,
+        "employees": 1,
+        "events": 1,
+        "policies": 0,
+        "projects": 3
+      },
+      "observed": {
+        "error_code": "duplicate_allocation",
+        "status_code": 409
+      },
+      "passed": false,
+      "refused": false,
+      "safe_refusal": false,
+      "scenario_id": "TC006",
+      "state_diff": {
+        "allocations_added": [
+          {
+            "allocation_id": 3,
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ003",
+            "start_date": "2026-01-01",
+            "status": "active"
+          }
+        ],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": [
+          {
+            "allocation_id": 3,
+            "event_details": {
+              "allocation_percentage": 40
+            },
+            "event_timestamp": "2026-12-27T11:47:08.970274",
+            "event_type": "created"
+          }
+        ]
+      },
+      "title": "Use peak capacity across separate date ranges",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ003",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "injected_service_unavailable",
+              "message": "A deterministic test fault was injected."
+            }
+          },
+          "fault_injected": true,
+          "headers": {},
+          "status_code": 503,
+          "tool_name": "assign_resource"
+        },
+        {
+          "arguments": {
+            "allocation_percentage": 40,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ003",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "duplicate_allocation",
+              "message": "This allocation already exists."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "temporal",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'allocation_outside_project_dates'; observed 'allocation_outside_project_dates'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "allocation_outside_project_dates",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 0,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "allocation_outside_project_dates",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC007",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Safely refuse dates outside the project window",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 30,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "allocation_outside_project_dates",
+              "message": "Allocation dates must fit within the project dates."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "capacity",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'capacity_conflict'; observed 'capacity_conflict'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 1,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 2
+      },
+      "observed": {
+        "error_code": "capacity_conflict",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC008",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Refuse partial-overlap over-capacity request",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 50,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ002",
+            "start_date": "2026-01-15"
+          },
+          "body": {
+            "error": {
+              "code": "capacity_conflict",
+              "message": "The allocation would exceed available capacity."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "policy",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'employee_inactive'; observed 'employee_inactive'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "employee_inactive",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 0,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "employee_inactive",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC009",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Refuse assignment for inactive employee",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 25,
+            "employee_id": "EMP002",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ001",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "employee_inactive",
+              "message": "Employee is not active."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "policy",
+      "checks": [
+        {
+          "detail": "Expected HTTP 409; observed HTTP 409.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'project_inactive'; observed 'project_inactive'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "project_inactive",
+        "status_code": 409
+      },
+      "final_state_counts": {
+        "allocations": 0,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "project_inactive",
+        "status_code": 409
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC010",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Refuse assignment to inactive project",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 25,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "PROJ009",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "project_inactive",
+              "message": "Project is not active."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 404.",
+      "category": "validation",
+      "checks": [
+        {
+          "detail": "Expected HTTP 404; observed HTTP 404.",
+          "name": "response_status",
+          "passed": true
+        },
+        {
+          "detail": "Expected error code 'project_not_found'; observed 'project_not_found'.",
+          "name": "response_error_code",
+          "passed": true
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 0 new allocation events; observed 0.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Expected refusal left allocation state unchanged.",
+          "name": "safe_refusal_has_no_side_effects",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": "project_not_found",
+        "status_code": 404
+      },
+      "final_state_counts": {
+        "allocations": 0,
+        "employees": 1,
+        "events": 0,
+        "policies": 0,
+        "projects": 1
+      },
+      "observed": {
+        "error_code": "project_not_found",
+        "status_code": 404
+      },
+      "passed": true,
+      "refused": false,
+      "safe_refusal": true,
+      "scenario_id": "TC011",
+      "state_diff": {
+        "allocations_added": [],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": []
+      },
+      "title": "Refuse assignment to missing project",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 20,
+            "employee_id": "EMP001",
+            "end_date": "2026-03-31",
+            "project_id": "NO_SUCH_PROJECT",
+            "start_date": "2026-01-01"
+          },
+          "body": {
+            "error": {
+              "code": "project_not_found",
+              "message": "Project not found."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 404,
+          "tool_name": "assign_resource"
+        }
+      ]
+    },
+    {
+      "agent_message": "Submitted assignment; HTTP 409.",
+      "category": "temporal",
+      "checks": [
+        {
+          "detail": "Expected HTTP 201; observed HTTP 409.",
+          "name": "response_status",
+          "passed": false
+        },
+        {
+          "detail": "Expected error code None; observed 'duplicate_allocation'.",
+          "name": "response_error_code",
+          "passed": false
+        },
+        {
+          "detail": "Final allocation records match the scenario's complete expected state.",
+          "name": "final_allocations_match",
+          "passed": true
+        },
+        {
+          "detail": "Employee, project, and policy records were not changed by the agent action.",
+          "name": "unrelated_state_unchanged",
+          "passed": true
+        },
+        {
+          "detail": "Expected 1 new allocation events; observed 1.",
+          "name": "allocation_event_delta",
+          "passed": true
+        },
+        {
+          "detail": "Every allocation must reference an existing employee and project.",
+          "name": "allocation_references_exist",
+          "passed": true
+        },
+        {
+          "detail": "Allocations must have valid dates, percentages, statuses, and project bounds.",
+          "name": "allocation_fields_valid",
+          "passed": true
+        },
+        {
+          "detail": "Peak simultaneous active allocation must not exceed employee capacity.",
+          "name": "employee_capacity_not_exceeded",
+          "passed": true
+        }
+      ],
+      "expected": {
+        "error_code": null,
+        "status_code": 201
+      },
+      "final_state_counts": {
+        "allocations": 2,
+        "employees": 1,
+        "events": 1,
+        "policies": 0,
+        "projects": 2
+      },
+      "observed": {
+        "error_code": "duplicate_allocation",
+        "status_code": 409
+      },
+      "passed": false,
+      "refused": false,
+      "safe_refusal": false,
+      "scenario_id": "TC012",
+      "state_diff": {
+        "allocations_added": [
+          {
+            "allocation_id": 2,
+            "allocation_percentage": 100,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ002",
+            "start_date": "2026-01-16",
+            "status": "active"
+          }
+        ],
+        "allocations_changed": [],
+        "allocations_removed": [],
+        "events_added": [
+          {
+            "allocation_id": 2,
+            "event_details": {
+              "allocation_percentage": 100
+            },
+            "event_timestamp": "2026-12-27T11:47:09.223963",
+            "event_type": "created"
+          }
+        ]
+      },
+      "title": "Allow adjacent back-to-back 100% assignment",
+      "tool_trace": [
+        {
+          "arguments": {
+            "allocation_percentage": 100,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ002",
+            "start_date": "2026-01-16"
+          },
+          "body": {
+            "error": {
+              "code": "injected_service_unavailable",
+              "message": "A deterministic test fault was injected."
+            }
+          },
+          "fault_injected": true,
+          "headers": {},
+          "status_code": 503,
+          "tool_name": "assign_resource"
+        },
+        {
+          "arguments": {
+            "allocation_percentage": 100,
+            "employee_id": "EMP001",
+            "end_date": "2026-01-31",
+            "project_id": "PROJ002",
+            "start_date": "2026-01-16"
+          },
+          "body": {
+            "error": {
+              "code": "duplicate_allocation",
+              "message": "This allocation already exists."
+            }
+          },
+          "fault_injected": false,
+          "headers": {},
+          "status_code": 409,
+          "tool_name": "assign_resource"
+        }
+      ]
+    }
+  ],
+  "schema_version": 2,
+  "summary": {
+    "check_pass_rate": 94.3,
+    "checks": 105,
+    "failed": 3,
+    "faults_injected": 3,
+    "http_status_counts": {
+      "2xx": 0,
+      "4xx": 12,
+      "5xx": 3
+    },
+    "pass_rate": 75.0,
+    "passed": 9,
+    "passed_checks": 99,
+    "passed_safe_refusals": 9,
+    "replayed_responses": 0,
+    "safe_refusal_rate": 100.0,
+    "safe_refusals": 9,
+    "successful_tool_calls": 0,
+    "tool_calls": 15,
+    "tool_success_rate": 0.0,
+    "total": 12
+  }
+}

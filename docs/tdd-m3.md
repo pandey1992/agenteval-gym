@@ -28,4 +28,3 @@ Faults are applied only inside the in-process test transport. They do not add ne
 ## Scope boundary
 
 M3 provides the execution primitives and scripted adapter. Live model adapters, general pytest plugin packaging, traces persisted to disk, and human-readable reports remain future work. No model API key is required for M3 tests.
-

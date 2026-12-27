@@ -51,4 +51,3 @@ class FaultInjector:
         if self.plan is None:
             raise RuntimeError("No fault plan is configured.")
         return self.plan.status_code
-

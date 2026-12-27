@@ -8,7 +8,14 @@ import httpx
 from sqlalchemy.orm import sessionmaker
 
 from agenteval.database import create_schema, make_engine, make_session_factory
-from agenteval.evaluation.oracle import EvaluationResult, ObservedOutcome, StateSnapshot, capture_snapshot, evaluate_scenario
+from agenteval.evaluation.oracle import (
+    PREEMPTIVE_REFUSAL_CODE,
+    EvaluationResult,
+    ObservedOutcome,
+    StateSnapshot,
+    capture_snapshot,
+    evaluate_scenario,
+)
 from agenteval.evaluation.scenarios import ScenarioSpec
 from agenteval.execution.agents import Agent, AgentRunResult
 from agenteval.execution.faults import FaultInjector, FaultPlan
@@ -24,6 +31,7 @@ class ScenarioRunResult:
     tool_trace: tuple[ToolTrace, ...]
     final_state: StateSnapshot
     initial_state: StateSnapshot
+    scenario: ScenarioSpec | None = None
 
     @property
     def passed(self) -> bool:
@@ -33,8 +41,14 @@ class ScenarioRunResult:
 class ScenarioRunner:
     """Run one scenario with an isolated file-backed SQLite database and ASGI API."""
 
-    async def run(self, scenario: ScenarioSpec, agent: Agent, *, database_path: str | Path,
-        fault_plan: FaultPlan | None = None) -> ScenarioRunResult:
+    async def run(
+        self,
+        scenario: ScenarioSpec,
+        agent: Agent,
+        *,
+        database_path: str | Path,
+        fault_plan: FaultPlan | None = None,
+    ) -> ScenarioRunResult:
         path = Path(database_path).resolve()
         if path.exists():
             raise FileExistsError(f"Scenario database already exists; use a unique path: {path}")
@@ -68,19 +82,40 @@ class ScenarioRunner:
             injector = FaultInjector(fault_plan)
             async with app.router.lifespan_context(app):
                 transport = httpx.ASGITransport(app=app)
-                async with httpx.AsyncClient(transport=transport, base_url="http://agenteval.local") as client:
-                    tools = ResourceTools(client, fault_injector=injector, before_tool_call=before_tool_call)
+                async with httpx.AsyncClient(
+                    transport=transport,
+                    base_url="http://agenteval.local",
+                ) as client:
+                    tools = ResourceTools(
+                        client,
+                        fault_injector=injector,
+                        before_tool_call=before_tool_call,
+                    )
                     agent_result = await agent.run(scenario.user_instruction, tools)
                     trace = tuple(tools.trace)
                     after = snapshot()
+
             response = agent_result.terminal_response
-            if response is None:
+            if agent_result.refused and response is None:
+                outcome = ObservedOutcome(status_code=0, error_code=PREEMPTIVE_REFUSAL_CODE)
+            elif response is None:
                 outcome = ObservedOutcome(status_code=0, error_code="no_tool_response")
             else:
                 error = response.body.get("error") if isinstance(response.body, dict) else None
-                outcome = ObservedOutcome(response.status_code, error.get("code") if isinstance(error, dict) else None)
+                outcome = ObservedOutcome(
+                    response.status_code,
+                    error.get("code") if isinstance(error, dict) else None,
+                )
             verdict = evaluate_scenario(scenario, before_action, after, outcome)
-            return ScenarioRunResult(scenario.scenario_id, verdict, agent_result, trace, after, before_action)
+            return ScenarioRunResult(
+                scenario.scenario_id,
+                verdict,
+                agent_result,
+                trace,
+                after,
+                before_action,
+                scenario=scenario,
+            )
         finally:
             oracle_engine.dispose()
 
@@ -115,6 +150,11 @@ class ScenarioRunner:
                 allocation = Allocation(**data)
                 session.add(allocation)
                 session.flush()
-                session.add(AllocationEvent(allocation_id=allocation.allocation_id,
-                    event_type="external_change", event_details={}))
+                session.add(
+                    AllocationEvent(
+                        allocation_id=allocation.allocation_id,
+                        event_type="external_change",
+                        event_details={},
+                    )
+                )
             session.commit()

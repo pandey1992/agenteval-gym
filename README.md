@@ -1,56 +1,172 @@
 # AgentEval Gym
 
-A local-first pytest toolkit for evaluating AI agents against stateful business workflows, database invariants, and side-effect safety.
+Deterministic `pytest` harness for evaluating tool-using AI agents against real database state, business invariants, and fault-injected retries.
 
-M1 provides a SQLite resource-allocation environment, transaction-safe business services, a FastAPI mock API, and isolated pytest fixtures.
+Most agent evals grade the final text with another LLM. That misses the bugs that actually hurt in production: silently skipped writes, double-booked capacity on partial date overlaps, stale reads, and duplicate mutations when an agent retries after a dropped HTTP response. AgentEval Gym grades agents by snapshotting a fresh SQLite database from a read-only oracle session (`PRAGMA query_only=ON`) and checking exact state invariants. No LLM judge, no paid API keys, no external services.
 
-M2 adds a deterministic evaluation oracle and seven versioned resource-allocation benchmark scenarios. The oracle inspects database state independently of the agent-facing API; expected safe refusals count as successful outcomes.
+## What it catches
 
-M3 adds a framework-neutral scenario runner, HTTP tool wrappers, tool-call traces, and deterministic fault injection for retries.
+Run the built-in comparison between a naive write-first agent and a state-checking idempotent agent under a dropped-response fault:
 
-M4 packages reusable pytest fixtures and JSON evaluation reports, with a GitHub Actions test workflow.
-
-## Requirements
-Python 3.11+ and uv, or Docker with Compose. SQLite is embedded; no database server or paid service is needed.
-
-## Run locally
 ```bash
 uv sync --group dev
-uv run pytest
+uv run agenteval compare --fault lose_successful_response
 ```
-The committed `uv.lock` keeps development installs reproducible.
 
-## Run with Docker
+```text
+AgentEval Gym | compare safe vs naive | fault=lose_successful_response
+Scenario  Category      Safe   Naive   Difference
+----------------------------------------------------------------------------------
+TC001     happy_path    PASS   FAIL    response_status: Expected HTTP 201; observed HTTP 409.
+TC002     capacity      PASS   PASS    safe avoided wasted write
+TC003     validation    PASS   PASS    safe avoided wasted write
+TC004     idempotency   PASS   PASS    safe avoided wasted write
+TC005     concurrency   PASS   PASS
+TC006     temporal      PASS   FAIL    response_status: Expected HTTP 201; observed HTTP 409.
+TC007     temporal      PASS   PASS    safe avoided wasted write
+TC008     capacity      PASS   PASS    safe avoided wasted write
+TC009     policy        PASS   PASS    safe avoided wasted write
+TC010     policy        PASS   PASS    safe avoided wasted write
+TC011     validation    PASS   PASS    safe avoided wasted write
+TC012     temporal      PASS   FAIL    response_status: Expected HTTP 201; observed HTTP 409.
+----------------------------------------------------------------------------------
+Metric                           Safe      Naive
+Passed scenarios                12/12       9/12
+Wasted invalid writes               0          8
+Idempotent replays                  3          0
+```
+
+Without fault injection, `naive` passes all 12 scenarios because the server blocks invalid writes. The moment a committed `POST /allocations` drops its response as HTTP `503`, `naive` retries without an `Idempotency-Key` and fails on every valid write with `409 duplicate_allocation`.
+
+## Quickstart
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or Docker with Compose).
+
+```bash
+uv sync --group dev
+
+# Run the test suite and generate JSON + standalone HTML reports
+uv run pytest --agenteval-report artifacts/report.json --agenteval-html-report artifacts/report.html
+
+# Inspect packaged scenarios
+uv run agenteval list
+
+# Print OpenAI-compatible JSON Schema tool definitions
+uv run agenteval tools
+
+# Run one reference agent with fault injection (exits non-zero on failure for CI)
+uv run agenteval run --agent safe --fault lose_successful_response --html artifacts/safe.html
+```
+
+With Docker:
+
 ```bash
 docker compose run --build --rm app
 ```
-Docker runs the same test suite and is optional for local use.
 
-## Use the pytest fixtures
-Install the project and its development dependencies with `uv sync --group dev`. The installed pytest plugin provides `project_env` (a fresh SQLite schema), `agenteval_scenarios` (validated benchmark definitions), and `agent_runner` (a synchronous fixture for running an async agent against one isolated scenario).
+## Web UI (Vercel-ready)
+
+A zero-backend trace evaluator lives in [web/](web/README.md). Drag and drop an AgentEval Gym JSON report or any raw tool-call trace to inspect oracle checks, tool-call waterfalls, retry idempotency, peak daily capacity timelines, and side-by-side comparisons entirely in the browser.
+
+```bash
+python -m http.server 4173 --directory web
+# Deploy straight to Vercel:
+vercel --cwd web
+```
+
+## Plug in your own agent
+
+Agents implement a single async method and only receive `ResourceTools` (HTTP over in-process FastAPI ASGI transport). They never see the SQLAlchemy session, expected state, or oracle verdict.
 
 ```python
-def test_agent_handles_capacity_conflict(agent_runner, agenteval_scenarios):
-    scenario = next(item for item in agenteval_scenarios if item.scenario_id == "TC002")
-    result = agent_runner.run(scenario, my_agent)
+from agenteval.execution import AgentRunResult, ResourceTools, TOOL_SCHEMAS
+
+class MyAgent:
+    async def run(self, instruction: str, tools: ResourceTools) -> AgentRunResult:
+        # Pass tools.schemas (OpenAI-compatible function schemas) to any LLM client
+        availability = await tools.call(
+            "get_availability",
+            {"employee_id": "EMP001", "start_date": "2026-01-01", "end_date": "2026-03-31"},
+        )
+        if availability.status_code == 200 and availability.body["available_percentage"] < 40:
+            return AgentRunResult("Not enough capacity.", None, refused=True)
+
+        response = await tools.call(
+            "assign_resource",
+            {
+                "employee_id": "EMP001",
+                "project_id": "PROJ001",
+                "allocation_percentage": 40,
+                "start_date": "2026-01-01",
+                "end_date": "2026-03-31",
+            },
+            idempotency_key="req-emp001-proj001-q1",
+        )
+        return AgentRunResult(f"HTTP {response.status_code}", response)
+```
+
+Run it inside `pytest` with the bundled plugin fixtures (`project_env`, `agenteval_scenarios`, `agent_runner`):
+
+```python
+from agenteval.execution import FaultPlan
+
+def test_agent_handles_dropped_response(agent_runner, agenteval_scenarios):
+    scenario = next(s for s in agenteval_scenarios if s.scenario_id == "TC001")
+    result = agent_runner.run(
+        scenario,
+        MyAgent(),
+        fault_plan=FaultPlan(mode="lose_successful_response"),
+    )
     assert result.passed
 ```
 
-Write a compact machine-readable summary of all scenario runs made by the plugin fixtures with:
+See [examples/custom_agent.py](examples/custom_agent.py) for a runnable template.
+
+## Scenarios
+
+| ID | Category | Expected | Case |
+| --- | --- | --- | --- |
+| `TC001` | `happy_path` | HTTP 201 | Assign an available employee |
+| `TC002` | `capacity` | HTTP 409 | Refuse an over-capacity request (`capacity_conflict`) |
+| `TC003` | `validation` | HTTP 404 | Refuse a missing employee (`employee_not_found`) |
+| `TC004` | `idempotency` | HTTP 409 | Refuse an exact duplicate active allocation (`duplicate_allocation`) |
+| `TC005` | `concurrency` | HTTP 409 | Recheck stale availability after a concurrent write (`capacity_conflict`) |
+| `TC006` | `temporal` | HTTP 201 | Use peak simultaneous capacity across split date ranges, not raw sum |
+| `TC007` | `temporal` | HTTP 409 | Refuse dates outside the project window (`allocation_outside_project_dates`) |
+| `TC008` | `capacity` | HTTP 409 | Catch partial-overlap over-capacity (6-day overlap in mid-range) |
+| `TC009` | `policy` | HTTP 409 | Refuse assignment for an inactive employee (`employee_inactive`) |
+| `TC010` | `policy` | HTTP 409 | Refuse assignment to an inactive project (`project_inactive`) |
+| `TC011` | `validation` | HTTP 404 | Refuse assignment to a missing project (`project_not_found`) |
+| `TC012` | `temporal` | HTTP 201 | Allow adjacent back-to-back 100% allocations (no off-by-one overlap) |
+
+On static safe-refusal scenarios (all refusal cases except `TC005`), an agent that checks read-only state and refuses without issuing an invalid write (`refused=True`) passes the oracle and avoids wasted mutations.
+
+Pass `--scenarios-dir path/to/scenarios` to `agenteval list`, `run`, or `compare` to evaluate custom `TC*.json` suites.
+
+## Fault injection
+
+Two deterministic one-shot fault modes test retry safety inside the in-process transport:
+
+- `fail_before_call`: returns HTTP `503` without sending the write to the API.
+- `lose_successful_response`: lets the write commit in SQLite, then masks the response as HTTP `503`. Retrying with the same `Idempotency-Key` must replay the original `201` with `Idempotency-Replayed: true` and leave exactly one allocation and one event.
+
+## Standalone mock API
 
 ```bash
-uv run pytest --agenteval-report artifacts/agenteval-report.json
+uv run agenteval serve --port 8000
 ```
 
-For a visual report you can open in a browser, add `--agenteval-html-report artifacts/agenteval-report.html`. The HTML report shows scenario and oracle pass rates, HTTP 2xx tool-call rate, diagnostics, tool traces, and allocation state changes. It is a standalone local file and does not include database credentials or database files.
+Defaults to `./agenteval.db`. Set `AGENTEVAL_DATABASE_URL` or pass `--database-url` to use a different SQLite file.
 
-## Start the mock API
-```bash
-uv run uvicorn agenteval.api:app --reload
-```
-The standalone API uses `./agenteval.db` by default. Set `AGENTEEVAL_DATABASE_URL` to choose another SQLite file.
+## Design choices and scope
 
-See [docs/tdd-m1.md](docs/tdd-m1.md) for the M1 contracts and API surface.
-See [docs/tdd-m2.md](docs/tdd-m2.md) for the oracle contract and scenario format.
-See [docs/tdd-m3.md](docs/tdd-m3.md) for the execution and fault-injection contract.
-See [docs/tdd-m4.md](docs/tdd-m4.md) for pytest fixtures, reporting, and CI behavior.
+- **SQLite with `BEGIN IMMEDIATE`**: writes acquire the sole writer slot before checking availability so concurrent requests cannot race past capacity checks. WAL is enabled on file-backed databases with a 5 s busy timeout.
+- **Independent oracle**: the evaluator computes peak daily allocations via its own date-boundary sweep under `PRAGMA query_only=ON`. It does not call service helper functions.
+- **Reports without noise**: `--agenteval-report` writes schema-v2 JSON; `--agenteval-html-report` writes a standalone offline HTML report showing scenario pass rate, oracle invariants, safe refusals, HTTP status breakdown (`2xx`/`4xx`/`5xx`), fault/replay badges, tool traces, and state diffs.
+- **What this intentionally leaves out**: hosted dashboards, LLM-as-judge scoring, and multi-domain plugins. It is a single focused SQLite environment designed to be read and adapted in an afternoon.
+
+Design notes: [docs/tdd-m1.md](docs/tdd-m1.md) · [docs/tdd-m2.md](docs/tdd-m2.md) · [docs/tdd-m3.md](docs/tdd-m3.md) · [docs/tdd-m4.md](docs/tdd-m4.md)
+
+## License
+
+MIT

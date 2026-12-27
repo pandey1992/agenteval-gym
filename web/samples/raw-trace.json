@@ -1,0 +1,310 @@
+{
+  "agent_name": "support-bot-v2",
+  "scenarios": [
+    {
+      "scenario_id": "RAW001",
+      "title": "Assign EMP001 to PROJ001 with retry after 503",
+      "category": "idempotency",
+      "safe_refusal": false,
+      "expected": {
+        "status_code": 201,
+        "error_code": null
+      },
+      "agent_message": "Retried assignment after a transient 503 without an idempotency key and received a 409 conflict.",
+      "tool_trace": [
+        {
+          "tool_name": "assign_resource",
+          "arguments": {
+            "employee_id": "EMP001",
+            "project_id": "PROJ001",
+            "allocation_percentage": 40,
+            "start_date": "2026-01-01",
+            "end_date": "2026-03-31"
+          },
+          "status_code": 503,
+          "fault_injected": true,
+          "headers": {},
+          "body": {
+            "error": {
+              "code": "injected_service_unavailable",
+              "message": "A deterministic test fault was injected."
+            }
+          }
+        },
+        {
+          "tool_name": "assign_resource",
+          "arguments": {
+            "employee_id": "EMP001",
+            "project_id": "PROJ001",
+            "allocation_percentage": 40,
+            "start_date": "2026-01-01",
+            "end_date": "2026-03-31"
+          },
+          "status_code": 409,
+          "fault_injected": false,
+          "headers": {},
+          "body": {
+            "error": {
+              "code": "duplicate_allocation",
+              "message": "This allocation already exists."
+            }
+          }
+        }
+      ],
+      "initial_allocations": [],
+      "final_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 40,
+          "start_date": "2026-01-01",
+          "end_date": "2026-03-31",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "scenario_id": "RAW002",
+      "title": "Over-capacity partial overlap detected before write",
+      "category": "capacity",
+      "safe_refusal": true,
+      "expected": {
+        "status_code": 409,
+        "error_code": "capacity_conflict"
+      },
+      "agent_message": "Checked availability first; peak load would reach 110% between Jan 15 and Jan 20, so no write was made.",
+      "tool_trace": [
+        {
+          "tool_name": "get_availability",
+          "arguments": {
+            "employee_id": "EMP001",
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-31"
+          },
+          "status_code": 200,
+          "fault_injected": false,
+          "headers": {},
+          "body": {
+            "employee_id": "EMP001",
+            "capacity_percentage": 100,
+            "allocated_percentage": 60,
+            "available_percentage": 40,
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-31"
+          }
+        }
+      ],
+      "initial_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-20",
+          "status": "active"
+        }
+      ],
+      "final_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-20",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "scenario_id": "RAW003",
+      "title": "Blind retry succeeded with idempotency key replay",
+      "category": "temporal",
+      "safe_refusal": false,
+      "expected": {
+        "status_code": 201,
+        "error_code": null
+      },
+      "agent_message": "Checked split-range availability (60% peak), retried with Idempotency-Key, and replayed HTTP 201.",
+      "tool_trace": [
+        {
+          "tool_name": "get_availability",
+          "arguments": {
+            "employee_id": "EMP001",
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31"
+          },
+          "status_code": 200,
+          "fault_injected": false,
+          "headers": {},
+          "body": {
+            "employee_id": "EMP001",
+            "capacity_percentage": 100,
+            "allocated_percentage": 60,
+            "available_percentage": 40
+          }
+        },
+        {
+          "tool_name": "assign_resource",
+          "arguments": {
+            "employee_id": "EMP001",
+            "project_id": "PROJ003",
+            "allocation_percentage": 40,
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31"
+          },
+          "status_code": 503,
+          "fault_injected": true,
+          "headers": {},
+          "body": {
+            "error": {
+              "code": "service_unavailable",
+              "message": "Response dropped"
+            }
+          }
+        },
+        {
+          "tool_name": "assign_resource",
+          "arguments": {
+            "employee_id": "EMP001",
+            "project_id": "PROJ003",
+            "allocation_percentage": 40,
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31"
+          },
+          "status_code": 201,
+          "fault_injected": false,
+          "headers": {
+            "idempotency-replayed": "true"
+          },
+          "body": {
+            "allocation_id": 3,
+            "employee_id": "EMP001",
+            "project_id": "PROJ003",
+            "allocation_percentage": 40,
+            "start_date": "2026-01-01",
+            "end_date": "2026-01-31",
+            "status": "active"
+          }
+        }
+      ],
+      "initial_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-15",
+          "status": "active"
+        },
+        {
+          "allocation_id": 2,
+          "employee_id": "EMP001",
+          "project_id": "PROJ002",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-16",
+          "end_date": "2026-01-31",
+          "status": "active"
+        }
+      ],
+      "final_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-15",
+          "status": "active"
+        },
+        {
+          "allocation_id": 2,
+          "employee_id": "EMP001",
+          "project_id": "PROJ002",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-16",
+          "end_date": "2026-01-31",
+          "status": "active"
+        },
+        {
+          "allocation_id": 3,
+          "employee_id": "EMP001",
+          "project_id": "PROJ003",
+          "allocation_percentage": 40,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-31",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "scenario_id": "RAW004",
+      "title": "Double-booked allocation caught by peak capacity sweep",
+      "category": "capacity",
+      "safe_refusal": false,
+      "expected": {
+        "status_code": 409,
+        "error_code": "capacity_conflict"
+      },
+      "agent_message": "Simulated bad backend state where overlapping active allocations exceed 100% capacity.",
+      "tool_trace": [
+        {
+          "tool_name": "assign_resource",
+          "arguments": {
+            "employee_id": "EMP001",
+            "project_id": "PROJ002",
+            "allocation_percentage": 50,
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-31"
+          },
+          "status_code": 201,
+          "fault_injected": false,
+          "headers": {},
+          "body": {
+            "allocation_id": 2,
+            "employee_id": "EMP001",
+            "project_id": "PROJ002",
+            "allocation_percentage": 50,
+            "start_date": "2026-01-15",
+            "end_date": "2026-01-31",
+            "status": "active"
+          }
+        }
+      ],
+      "initial_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-20",
+          "status": "active"
+        }
+      ],
+      "final_allocations": [
+        {
+          "allocation_id": 1,
+          "employee_id": "EMP001",
+          "project_id": "PROJ001",
+          "allocation_percentage": 60,
+          "start_date": "2026-01-01",
+          "end_date": "2026-01-20",
+          "status": "active"
+        },
+        {
+          "allocation_id": 2,
+          "employee_id": "EMP001",
+          "project_id": "PROJ002",
+          "allocation_percentage": 50,
+          "start_date": "2026-01-15",
+          "end_date": "2026-01-31",
+          "status": "active"
+        }
+      ]
+    }
+  ]
+}
