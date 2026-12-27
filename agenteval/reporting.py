@@ -362,3 +362,91 @@ def write_html_report(results: list[ScenarioRunResult], path: str | Path) -> Pat
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render_html_report(results), encoding="utf-8")
     return output
+
+
+def format_tool_call(trace) -> str:
+    """Explain a tool call in one line for command-line QA output."""
+    args = trace.arguments
+    if trace.tool_name == "get_employee":
+        action = f"Looked up employee {args.get('employee_id', '—')}"
+    elif trace.tool_name == "get_project":
+        action = f"Looked up project {args.get('project_id', '—')}"
+    elif trace.tool_name == "get_availability":
+        action = f"Checked capacity for {args.get('employee_id', '—')}"
+    elif trace.tool_name == "list_allocations":
+        action = "Checked existing allocations"
+    elif trace.tool_name == "assign_resource":
+        action = f"Tried to assign {args.get('employee_id', '—')} to {args.get('project_id', '—')}"
+    elif trace.tool_name == "cancel_resource":
+        action = f"Cancelled allocation #{args.get('allocation_id', '—')}"
+    else:
+        action = f"Called {trace.tool_name}"
+    if trace.fault_injected:
+        return f"{action}: simulated fault, HTTP {trace.status_code}"
+    if trace.headers.get("idempotency-replayed") == "true":
+        return f"{action}: safely replayed previous result, HTTP {trace.status_code}"
+    return f"{action}: HTTP {trace.status_code}"
+
+
+def render_markdown_report(results: list[ScenarioRunResult]) -> str:
+    report = build_report(results)
+    summary = report["summary"]
+    lines = [
+        "# AgentEval Gym QA Report", "",
+        f"Scenarios: **{summary['passed']}/{summary['total']} passed** ({summary['pass_rate']}%)",
+        f"Oracle checks: **{summary['passed_checks']}/{summary['checks']} passed** ({summary['check_pass_rate']}%)",
+        f"Tool calls: **{summary['tool_calls']}** · HTTP 2xx: **{summary['http_status_counts']['2xx']}** · faults: **{summary['faults_injected']}** · safe replays: **{summary['replayed_responses']}**",
+        "", "| Result | ID | Scenario | Checks | QA summary |", "|---|---|---|---:|---|",
+    ]
+    for result in results:
+        verdict = "PASS" if result.passed else "FAIL"
+        title = result.scenario.title if result.scenario else result.scenario_id
+        title = title.replace("|", "\\|")
+        checks = f"{sum(c.passed for c in result.evaluation.checks)}/{len(result.evaluation.checks)}"
+        lines.append(f"| {verdict} | `{result.scenario_id}` | {title} | {checks} | {format_tool_call(result.tool_trace[-1]) if result.tool_trace else 'No tool calls'} |")
+    for result in results:
+        failed = [check for check in result.evaluation.checks if not check.passed]
+        if failed:
+            lines.extend(["", f"## {result.scenario_id}: {result.scenario.title if result.scenario else ''}", ""])
+            lines.extend(f"- **{check.name}** — {check.detail}" for check in failed)
+    return "\n".join(lines) + "\n"
+
+
+def render_csv_report(results: list[ScenarioRunResult]) -> str:
+    import csv
+    import io
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["scenario_id", "title", "category", "result", "checks_passed", "checks_total", "tool_calls", "faults", "replays", "failed_checks"])
+    for result in results:
+        checks = result.evaluation.checks
+        title = result.scenario.title if result.scenario else result.scenario_id
+        if title.lstrip().startswith(("=", "+", "-", "@")):
+            title = f"'{title}"
+        writer.writerow([
+            result.scenario_id,
+            title,
+            result.scenario.category if result.scenario else "general",
+            "PASS" if result.passed else "FAIL",
+            sum(check.passed for check in checks), len(checks), len(result.tool_trace),
+            sum(trace.fault_injected for trace in result.tool_trace),
+            sum(trace.headers.get("idempotency-replayed") == "true" for trace in result.tool_trace),
+            "; ".join(check.name for check in checks if not check.passed),
+        ])
+    return output.getvalue()
+
+
+def write_markdown_report(results: list[ScenarioRunResult], path: str | Path) -> Path:
+    output = Path(path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_markdown_report(results), encoding="utf-8")
+    return output
+
+
+def write_csv_report(results: list[ScenarioRunResult], path: str | Path) -> Path:
+    output = Path(path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_csv_report(results), encoding="utf-8-sig", newline="")
+    return output
+

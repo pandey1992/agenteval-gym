@@ -36,6 +36,8 @@ def test_cli_list_and_tools(capsys):
 def test_cli_run_safe_passes_with_faults(capsys, tmp_path):
     json_path = tmp_path / "safe.json"
     html_path = tmp_path / "safe.html"
+    markdown_path = tmp_path / "safe.md"
+    csv_path = tmp_path / "safe.csv"
     code = main([
         "run",
         "--agent",
@@ -46,6 +48,11 @@ def test_cli_run_safe_passes_with_faults(capsys, tmp_path):
         str(json_path),
         "--html",
         str(html_path),
+        "--markdown",
+        str(markdown_path),
+        "--csv",
+        str(csv_path),
+        "--verbose",
     ])
     out = capsys.readouterr().out
     assert code == 0
@@ -54,6 +61,11 @@ def test_cli_run_safe_passes_with_faults(capsys, tmp_path):
     assert "Idempotent replays: 3" in out
     assert json_path.exists()
     assert html_path.exists()
+    assert markdown_path.exists()
+    assert csv_path.exists()
+    assert "Looked up employee" in out
+    assert "# AgentEval Gym QA Report" in markdown_path.read_text(encoding="utf-8")
+    assert "scenario_id,title,category,result" in csv_path.read_text(encoding="utf-8-sig")
 
 
 def test_cli_run_naive_fails_on_lost_response(capsys):
@@ -150,3 +162,4 @@ def test_safe_and_naive_agents_direct_run(tmp_path):
     )
     assert safe_res.passed
     assert not naive_res.passed
+
