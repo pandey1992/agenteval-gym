@@ -1,7 +1,7 @@
 """Agent-facing HTTP tools, OpenAI-compatible tool schemas, and request trace capture."""
 
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable
+from typing import Any, Awaitable, Callable, Protocol, Sequence
 
 import httpx
 
@@ -140,6 +140,23 @@ class ToolTrace:
     fault_injected: bool
 
 
+class AgentToolset(Protocol):
+    """Common agent-facing tool surface across domain environments."""
+
+    @property
+    def schemas(self) -> Sequence[dict[str, Any]]: ...
+
+    @property
+    def trace(self) -> Sequence[ToolTrace]: ...
+
+    async def call(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        idempotency_key: str | None = None,
+    ) -> ToolResponse: ...
+
+
 BeforeToolCall = Callable[[str], Awaitable[None]]
 
 
@@ -162,6 +179,10 @@ class ResourceTools:
     def schemas(self) -> tuple[dict, ...]:
         """Return OpenAI-compatible JSON Schema definitions for all tools."""
         return TOOL_SCHEMAS
+
+    def set_before_tool_call(self, callback: BeforeToolCall | None) -> None:
+        """Install an environment-owned hook for state changes before an action."""
+        self._before_tool_call = callback
 
     async def call(
         self,

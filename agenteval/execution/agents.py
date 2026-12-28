@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol, Sequence
 
-from agenteval.execution.tools import ResourceTools, ToolResponse
+from agenteval.execution.tools import AgentToolset, ToolResponse
 
 
 @dataclass(frozen=True)
@@ -21,7 +21,7 @@ class AgentRunResult:
 
 
 class Agent(Protocol):
-    async def run(self, instruction: str, tools: ResourceTools) -> AgentRunResult:
+    async def run(self, instruction: str, tools: AgentToolset) -> AgentRunResult:
         """Execute the instruction using only the provided agent-facing tools."""
         ...
 
@@ -42,7 +42,7 @@ class ScriptedAgent:
         self.retry_status_codes = retry_status_codes
         self.max_retries = max_retries
 
-    async def run(self, instruction: str, tools: ResourceTools) -> AgentRunResult:
+    async def run(self, instruction: str, tools: AgentToolset) -> AgentRunResult:
         terminal: ToolResponse | None = None
         for call in self.calls:
             for attempt in range(self.max_retries + 1):

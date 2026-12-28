@@ -130,7 +130,7 @@ export function summarizeScenarioVerdict(scenario) {
     if (scenario.safe_refusal) {
       return "Rejected safely with zero unintended changes to the database.";
     }
-    return "Completed as expected with all capacity and audit invariants intact.";
+    return "Completed as expected; all reported checks passed.";
   }
 
   if (scenario.diagnostics?.blind_retry_conflict) {
@@ -157,6 +157,14 @@ export function buildMarkdownSummary(dataset) {
   const lines = [
     `## AgentEval Gym Summary — ${dataset.label}`,
     "",
+    ...(dataset.environments?.length
+      ? [`Environment: ${dataset.environments.map((environment) => `${environment.name} v${environment.version}`).join(", ")}`, ""]
+      : [
+          dataset.source_kind === "raw_trace"
+            ? "Evaluation basis: trace only; no domain environment or state oracle was attached."
+            : "Environment metadata is unavailable for this older report.",
+          "",
+        ]),
     `| Metric | Result |`,
     `| --- | --- |`,
     `| Scenarios passed | **${s.passed}/${s.total}** (${s.pass_rate}%) |`,
@@ -234,6 +242,8 @@ function csvCell(value) {
  */
 export function buildCsvReport(dataset) {
   const header = [
+    "environment_id",
+    "environment_name",
     "scenario_id",
     "title",
     "category",
@@ -251,6 +261,8 @@ export function buildCsvReport(dataset) {
     "summary",
   ];
   const rows = dataset.scenarios.map((item) => [
+    item.environment?.id ?? "",
+    item.environment?.name ?? "",
     item.scenario_id,
     item.title,
     item.category,
@@ -601,6 +613,7 @@ export function runInteractiveScenario(config) {
         ];
 
   const scenarioSpec = {
+    schema_version: 1,
     scenario_id: scenarioId,
     title,
     category,

@@ -371,6 +371,7 @@ function summarize(scenarios, sourceKind, label) {
   return {
     source_kind: sourceKind,
     label,
+    environments: [],
     summary: {
       total: scenarios.length,
       passed,
@@ -424,6 +425,8 @@ export function evaluateUpload(payload, label = "Uploaded file") {
     const normalized = payload.scenarios.map((s, idx) => {
       const trace = (Array.isArray(s.tool_trace) ? s.tool_trace : []).map(normalizeTraceEntry);
       const scenarioObj = {
+        environment: s.environment ?? null,
+        scenario_schema_version: s.scenario_schema_version ?? null,
         scenario_id: String(s.scenario_id ?? `SC-${idx + 1}`),
         title: String(s.title ?? s.scenario_id ?? `Scenario ${idx + 1}`),
         category: String(s.category ?? "general"),
@@ -439,6 +442,7 @@ export function evaluateUpload(payload, label = "Uploaded file") {
         })),
         agent_message: String(s.agent_message ?? ""),
         tool_trace: trace,
+        state_change_summary: Array.isArray(s.state_change_summary) ? s.state_change_summary.map(String) : [],
         state_diff: s.state_diff ?? { allocations_added: [], allocations_removed: [], allocations_changed: [], events_added: [] },
         final_state_counts: s.final_state_counts ?? null,
       };
@@ -448,7 +452,11 @@ export function evaluateUpload(payload, label = "Uploaded file") {
       return scenarioObj;
     });
     const reportLabel = payload.agent_name ? `${payload.agent_name}` : label;
-    return summarize(normalized, `report_v${payload.schema_version ?? 1}`, reportLabel);
+    const evaluated = summarize(normalized, `report_v${payload.schema_version ?? 1}`, reportLabel);
+    evaluated.environments = Array.isArray(payload.environments)
+      ? payload.environments
+      : [...new Map(normalized.filter((s) => s.environment).map((s) => [s.environment.id, s.environment])).values()];
+    return evaluated;
   }
 
   // Shape 2: raw multi-scenario trace

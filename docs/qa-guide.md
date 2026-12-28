@@ -2,6 +2,8 @@
 
 This guide covers the local evaluator, the browser review UI, and the scenario builder. The standard workflow needs no model API key or hosted service.
 
+When viewing a report, check the **Evaluation environment** card above the metrics. It names the domain and lists the checks that environment claims to cover. A raw trace upload is labeled **Trace only** because it has no linked domain oracle or database-state evidence.
+
 ## 1. Install and run the reference suite
 
 ```powershell
