@@ -121,6 +121,8 @@ def test_agent_handles_dropped_response(agent_runner, agenteval_scenarios):
         scenario,
         MyAgent(),
         fault_plan=FaultPlan(mode="lose_successful_response"),
+        agent_name="Resource Planner",
+        agent_version="2026.1",
     )
     assert result.passed
 ```
@@ -179,4 +181,5 @@ Design notes: [docs/tdd-m1.md](docs/tdd-m1.md) · [docs/tdd-m2.md](docs/tdd-m2.m
 ## License
 
 MIT
+
 

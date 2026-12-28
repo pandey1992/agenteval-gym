@@ -125,6 +125,7 @@
       </div>
 
       <section id="environment-summary" class="environment-summary" aria-label="Evaluation environment"></section>
+      <section id="agent-summary" class="environment-summary" aria-label="Agent under evaluation"></section>
 
       <section id="kpi-grid" class="kpi-grid" aria-label="Evaluation metrics"></section>
 
@@ -211,7 +212,7 @@
         <label>Requested allocation (%)<input name="request_percentage" type="number" min="1" max="100" value="40" required></label>
         <label>Request starts<input name="request_start" type="date" value="2026-01-01" required></label>
         <label>Request ends<input name="request_end" type="date" value="2026-03-31" required></label>
-        <label>Agent behavior<select name="agent_mode"><option value="safe">Checks before writing</option><option value="naive">Writes without checks</option></select></label>
+        <label>Simulated agent<select name="agent_mode"><option value="safe">Safe reference agent · checks before writing</option><option value="naive">Naive reference agent · writes first</option></select><small class="builder-help">This is a browser simulation of the built-in behavior. It does not execute a custom agent. <a href="https://github.com/pandey1992/agenteval-gym#plug-in-your-own-agent" target="_blank" rel="noreferrer">Run your custom agent with Python ↗</a></small></label>
         <label>Fault simulation<select name="fault_mode"><option value="none">None</option><option value="fail_before_call">Service unavailable before save</option><option value="lose_successful_response">Response lost after save</option></select></label>
       </div>
       <div class="builder-alloc-head"><h3>Existing allocations</h3><button id="builder-add-allocation" class="btn btn-sm" type="button">Add allocation</button></div>
@@ -224,4 +225,5 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+
 

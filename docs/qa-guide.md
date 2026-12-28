@@ -4,6 +4,8 @@ This guide covers the local evaluator, the browser review UI, and the scenario b
 
 When viewing a report, check the **Evaluation environment** card above the metrics. It names the domain and lists the checks that environment claims to cover. A raw trace upload is labeled **Trace only** because it has no linked domain oracle or database-state evidence.
 
+Check the **Agent under evaluation** card as well. Python runs use an explicit `agent_name` when supplied, then `agent.display_name`, `agent.name`, or the agent class name; `agent_version` is optional. These fields appear in JSON, HTML, Markdown, and CSV output. They identify the implementation without recording prompts, credentials, or model API keys.
+
 ## 1. Install and run the reference suite
 
 ```powershell
@@ -37,7 +39,7 @@ Open `http://localhost:4173`, choose Safe or Naive, then use result/category fil
 
 ## 4. Build a scenario without writing JSON
 
-Choose **Scenario Builder** and enter employee/project states, date ranges, requested allocation, existing allocations, and a fault mode. Choose the safe or naive behavior and run the simulation. The dashboard displays the evaluated outcome. **Download scenario** saves the generated definition in the repository's supported scenario format when you want to add it to a benchmark suite.
+Choose **Scenario Builder** and enter employee/project states, date ranges, requested allocation, existing allocations, and a fault mode. Select the Safe or Naive reference behavior and run the browser simulation. The dashboard labels the selected simulated agent. This builder does not execute a custom Python agent; use the pytest fixture or Python runner for that. **Download scenario** saves the generated definition in the repository's supported scenario format when you want to add it to a benchmark suite.
 
 The builder is a browser-side deterministic simulator. It is useful for exploring cases and exporting a scenario definition; use the Python runner and oracle when validating changes to the actual API implementation.
 
@@ -50,4 +52,5 @@ Run the project tests:
 ```
 
 Check that the CLI test creates JSON, HTML, Markdown, and CSV files; that the builder rejects invalid date ranges; and that the browser can open a bundled report and export Markdown/CSV. Browser inputs remain local to the page.
+
 
