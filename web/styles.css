@@ -281,6 +281,19 @@ h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.02em; }
   margin-bottom: 12px;
   font-size: 13px;
 }
+.environment-summary { margin: 0 0 14px; }
+.environment-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.environment-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.environment-card h3 { margin: 0; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 14px; }
+.environment-card p { margin: 5px 0 8px; color: var(--muted); font-size: 12px; }
+.environment-capabilities { display: flex; flex-wrap: wrap; gap: 6px; }
+.environment-capability { border-radius: 99px; background: var(--surface-alt); color: var(--muted); padding: 3px 8px; font-size: 11px; }
+.environment-trace-note { margin: 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
 
 /* KPI grid */
 .kpi-grid {
@@ -549,7 +562,7 @@ pre {
 .slot-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .slot-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .slot-actions { display: flex; gap: 6px; }
-.slot-name { font-size: 13px; }
+.slot-name { font-size: 13px; overflow-wrap: anywhere; }
 .delta-pill { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; }
 .delta-fixed { background: var(--pass-bg); color: var(--pass); }
 .delta-regressed { background: var(--fail-bg); color: var(--fail); }

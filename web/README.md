@@ -10,6 +10,8 @@ All parsing, invariant checks, peak-capacity date sweeps, and comparisons run lo
 - **Raw multi-scenario traces** (`{ "scenarios": [{ "scenario_id", "tool_trace", "expected?", "final_allocations?" }] }`).
 - **Single trace object or JSON array** (`{ "tool_trace": [...] }` or `[{ "tool_name", "arguments", "status_code", "body?" }]`).
 
+Reports with environment metadata show the environment name, version, and coverage above the metrics. Raw traces are labeled as trace-only. Older reports without environment metadata are labeled separately, since their domain coverage cannot be identified from the report.
+
 ## Run locally
 
 ```bash

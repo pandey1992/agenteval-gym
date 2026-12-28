@@ -5,7 +5,7 @@ import json
 import re
 
 from agenteval.execution.agents import AgentRunResult
-from agenteval.execution.tools import ResourceTools, ToolResponse
+from agenteval.execution.tools import AgentToolset, ToolResponse
 
 
 _INSTRUCTION_RE = re.compile(
@@ -46,7 +46,7 @@ class NaiveAgent:
     def __init__(self, *, max_retries: int = 1) -> None:
         self.max_retries = max_retries
 
-    async def run(self, instruction: str, tools: ResourceTools) -> AgentRunResult:
+    async def run(self, instruction: str, tools: AgentToolset) -> AgentRunResult:
         request = parse_assignment_instruction(instruction)
         terminal: ToolResponse | None = None
         for attempt in range(self.max_retries + 1):
@@ -64,7 +64,7 @@ class SafeAgent:
     def __init__(self, *, max_retries: int = 1) -> None:
         self.max_retries = max_retries
 
-    async def run(self, instruction: str, tools: ResourceTools) -> AgentRunResult:
+    async def run(self, instruction: str, tools: AgentToolset) -> AgentRunResult:
         request = parse_assignment_instruction(instruction)
         employee_id = request["employee_id"]
         project_id = request["project_id"]

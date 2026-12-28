@@ -33,7 +33,7 @@ def test_report_serializes_checks_trace_and_summary(agent_runner, agenteval_scen
     assert "Scenarios passed" in document
     assert "Oracle invariants" in document
     assert "Safe refusals" in document
-    assert "Database state changes" in document
+    assert "State changes" in document
     assert "TC001" in document
     assert 'class="good"' in document
     assert 'class="good>' not in document

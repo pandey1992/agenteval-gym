@@ -11,22 +11,18 @@ from agenteval.execution.runner import ScenarioRunResult
 def result_to_dict(result: ScenarioRunResult) -> dict:
     """Return a JSON-safe, intentionally scoped summary of one scenario run."""
     scenario = result.scenario
+    metadata = result.scenario_metadata or {}
     observed = result.evaluation.observed
     return {
         "scenario_id": result.scenario_id,
-        "title": scenario.title if scenario else result.scenario_id,
-        "category": scenario.category if scenario else "general",
-        "safe_refusal": scenario.safe_refusal if scenario else False,
+        "scenario_schema_version": metadata.get("scenario_schema_version"),
+        "environment": result.environment.to_dict() if result.environment else None,
+        "title": metadata.get("title", scenario.title if scenario else result.scenario_id),
+        "category": metadata.get("category", scenario.category if scenario else "general"),
+        "safe_refusal": metadata.get("safe_refusal", False),
         "passed": result.passed,
         "refused": result.agent_result.refused,
-        "expected": (
-            {
-                "status_code": scenario.expected.status_code,
-                "error_code": scenario.expected.error_code,
-            }
-            if scenario
-            else None
-        ),
+        "expected": metadata.get("expected"),
         "observed": (
             {
                 "status_code": observed.status_code,
@@ -38,13 +34,8 @@ def result_to_dict(result: ScenarioRunResult) -> dict:
         "checks": [asdict(check) for check in result.evaluation.checks],
         "agent_message": result.agent_result.final_message,
         "tool_trace": [asdict(trace) for trace in result.tool_trace],
-        "final_state_counts": {
-            "employees": len(result.final_state.employees),
-            "projects": len(result.final_state.projects),
-            "allocations": len(result.final_state.allocations),
-            "policies": len(result.final_state.policies),
-            "events": len(result.final_state.events),
-        },
+        "final_state_counts": result.final_state_counts or {},
+        "state_change_summary": list(result.state_change_summary),
         "state_diff": _state_diff(result),
     }
 
@@ -61,10 +52,15 @@ def build_report(results: list[ScenarioRunResult]) -> dict:
     )
     checks = [check for result in results for check in result.evaluation.checks]
     passed_checks = sum(check.passed for check in checks)
-    refusal_results = [r for r in results if r.scenario and r.scenario.safe_refusal]
+    refusal_results = [
+        result
+        for result in results
+        if (result.scenario_metadata or {}).get("safe_refusal", False)
+    ]
     passed_refusals = sum(r.passed for r in refusal_results)
     return {
         "schema_version": 2,
+        "environments": _unique_environments(results),
         "summary": {
             "total": len(results),
             "passed": passed,
@@ -91,6 +87,14 @@ def build_report(results: list[ScenarioRunResult]) -> dict:
     }
 
 
+def _unique_environments(results: list[ScenarioRunResult]) -> list[dict]:
+    descriptors: dict[str, dict] = {}
+    for result in results:
+        if result.environment:
+            descriptors[result.environment.environment_id] = result.environment.to_dict()
+    return list(descriptors.values())
+
+
 def _percentage(numerator: int, denominator: int) -> float:
     return round(100 * numerator / denominator, 1) if denominator else 0.0
 
@@ -107,6 +111,8 @@ def write_json_report(results: list[ScenarioRunResult], path: str | Path) -> Pat
 
 
 def _state_diff(result: ScenarioRunResult) -> dict:
+    if result.state_diff is not None:
+        return result.state_diff
     before = {row["allocation_id"]: row for row in result.initial_state.allocations}
     after = {row["allocation_id"]: row for row in result.final_state.allocations}
     return {
@@ -138,6 +144,12 @@ def render_html_report(results: list[ScenarioRunResult]) -> str:
     report = build_report(results)
     summary = report["summary"]
     status_counts = summary["http_status_counts"]
+    environment_summary = "\n".join(
+        f'<li><strong>{escape(item["name"])}</strong> · v{escape(item["version"])}'
+        f'<p>{escape(item["description"])}</p>'
+        f'<ul>{"".join(f"<li>{escape(capability)}</li>" for capability in item["capabilities"])}</ul></li>'
+        for item in report["environments"]
+    ) or '<li>Trace only · no domain environment or database-state oracle was attached.</li>'
 
     cards = [
         (
@@ -231,7 +243,9 @@ def render_html_report(results: list[ScenarioRunResult]) -> str:
             f'<div class="table-wrap"><table>'
             f'<thead><tr><th>Tool</th><th>HTTP</th><th>Flags</th><th>Arguments</th><th>Response</th></tr></thead>'
             f'<tbody>{traces_html}</tbody></table></div>'
-            f'<h3>Database state changes</h3><pre>{diff}</pre>'
+            f'<h3>State changes</h3>'
+            f'<ul>{"".join(f"<li>{escape(item)}</li>" for item in result.state_change_summary)}</ul>'
+            f'<details><summary>View structured state diff</summary><pre>{diff}</pre></details>'
             f'</div></details>'
         )
 
@@ -286,6 +300,8 @@ header p {{ color: var(--muted); margin: 4px 0 0; }}
 .metric p {{ margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }}
 .metric strong {{ display: block; font-size: 26px; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }}
 .metric span {{ color: var(--muted); font-size: 12px; }}
+.environment-summary {{ border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 14px 16px; margin-bottom: 24px; }}
+.environment-summary p {{ color: var(--muted); margin: 4px 0 8px; }}
 h2 {{ font-size: 16px; margin: 0 0 10px; }}
 .scenario {{ margin-bottom: 8px; }}
 summary {{
@@ -347,6 +363,10 @@ footer {{ color: var(--muted); font-size: 12px; margin-top: 24px; }}
   <section class="metrics" aria-label="Evaluation metrics">
     {metrics}
   </section>
+  <section class="environment-summary" aria-labelledby="environment-title">
+    <h2 id="environment-title">Evaluation environment</h2>
+    <ul>{environment_summary}</ul>
+  </section>
   <h2>Scenario details</h2>
   {''.join(panels)}
   <footer>Verdicts come from deterministic SQLite state and invariant checks. Failed scenarios expand automatically.</footer>
@@ -393,6 +413,14 @@ def render_markdown_report(results: list[ScenarioRunResult]) -> str:
     summary = report["summary"]
     lines = [
         "# AgentEval Gym QA Report", "",
+        (
+            "Environment: " + ", ".join(
+                f"{item['name']} v{item['version']}" for item in report["environments"]
+            )
+            if report["environments"]
+            else "Evaluation basis: trace only; no domain environment or state oracle was attached."
+        ),
+        "",
         f"Scenarios: **{summary['passed']}/{summary['total']} passed** ({summary['pass_rate']}%)",
         f"Oracle checks: **{summary['passed_checks']}/{summary['checks']} passed** ({summary['check_pass_rate']}%)",
         f"Tool calls: **{summary['tool_calls']}** · HTTP 2xx: **{summary['http_status_counts']['2xx']}** · faults: **{summary['faults_injected']}** · safe replays: **{summary['replayed_responses']}**",
@@ -418,13 +446,15 @@ def render_csv_report(results: list[ScenarioRunResult]) -> str:
 
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["scenario_id", "title", "category", "result", "checks_passed", "checks_total", "tool_calls", "faults", "replays", "failed_checks"])
+    writer.writerow(["environment_id", "environment_name", "scenario_id", "title", "category", "result", "checks_passed", "checks_total", "tool_calls", "faults", "replays", "failed_checks"])
     for result in results:
         checks = result.evaluation.checks
         title = result.scenario.title if result.scenario else result.scenario_id
         if title.lstrip().startswith(("=", "+", "-", "@")):
             title = f"'{title}"
         writer.writerow([
+            result.environment.environment_id if result.environment else "",
+            result.environment.name if result.environment else "",
             result.scenario_id,
             title,
             result.scenario.category if result.scenario else "general",
