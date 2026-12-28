@@ -6,7 +6,7 @@ from typing import Any
 
 from agenteval.environment import EnvironmentDescriptor, EvaluationEnvironment, ScenarioDefinition
 from agenteval.evaluation.oracle import EvaluationResult
-from agenteval.execution.agents import Agent, AgentRunResult
+from agenteval.execution.agents import Agent, AgentIdentity, AgentRunResult
 from agenteval.execution.faults import FaultPlan
 from agenteval.execution.tools import ToolTrace
 
@@ -25,6 +25,7 @@ class ScenarioRunResult:
     state_change_summary: tuple[str, ...] = ()
     final_state_counts: dict[str, int] | None = None
     scenario_metadata: dict[str, Any] | None = None
+    agent: AgentIdentity | None = None
 
     @property
     def passed(self) -> bool:
@@ -48,7 +49,23 @@ class ScenarioRunner:
         *,
         database_path: str | Path,
         fault_plan: FaultPlan | None = None,
+        agent_name: str | None = None,
+        agent_version: str | None = None,
     ) -> ScenarioRunResult:
+        agent_type = type(agent)
+        resolved_name = agent_name.strip() if agent_name and agent_name.strip() else None
+        if resolved_name is None:
+            for attribute in ("display_name", "name"):
+                value = getattr(agent, attribute, None)
+                if isinstance(value, str) and value.strip():
+                    resolved_name = value.strip()
+                    break
+        resolved_name = resolved_name or agent_type.__name__
+        identity = AgentIdentity(
+            display_name=str(resolved_name),
+            implementation=f"{agent_type.__module__}.{agent_type.__qualname__}",
+            version=str(agent_version) if agent_version is not None else None,
+        )
         async with self.environment.open_session(
             scenario,
             workspace_path=str(database_path),
@@ -72,4 +89,6 @@ class ScenarioRunner:
                 state_change_summary=session.describe_state_changes(before, after),
                 final_state_counts=session.state_counts(after),
                 scenario_metadata=session.scenario_summary(scenario),
+                agent=identity,
             )
+

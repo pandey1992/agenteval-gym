@@ -17,6 +17,7 @@ def result_to_dict(result: ScenarioRunResult) -> dict:
         "scenario_id": result.scenario_id,
         "scenario_schema_version": metadata.get("scenario_schema_version"),
         "environment": result.environment.to_dict() if result.environment else None,
+        "agent": result.agent.to_dict() if result.agent else None,
         "title": metadata.get("title", scenario.title if scenario else result.scenario_id),
         "category": metadata.get("category", scenario.category if scenario else "general"),
         "safe_refusal": metadata.get("safe_refusal", False),
@@ -61,6 +62,7 @@ def build_report(results: list[ScenarioRunResult]) -> dict:
     return {
         "schema_version": 2,
         "environments": _unique_environments(results),
+        "agents": _unique_agents(results),
         "summary": {
             "total": len(results),
             "passed": passed,
@@ -93,6 +95,36 @@ def _unique_environments(results: list[ScenarioRunResult]) -> list[dict]:
         if result.environment:
             descriptors[result.environment.environment_id] = result.environment.to_dict()
     return list(descriptors.values())
+
+
+def _unique_agents(results: list[ScenarioRunResult]) -> list[dict]:
+    agents: dict[tuple[str, str, str | None, str], dict] = {}
+    for result in results:
+        if result.agent:
+            identity = result.agent
+            key = (
+                identity.display_name,
+                identity.implementation,
+                identity.version,
+                identity.execution_mode,
+            )
+            agents[key] = identity.to_dict()
+    return list(agents.values())
+
+
+def _agent_label(agent: dict) -> str:
+    name = agent.get("display_name") or "Unnamed agent"
+    version = f" v{agent['version']}" if agent.get("version") else ""
+    mode = f" · {agent['execution_mode']}" if agent.get("execution_mode") else ""
+    return f"{name}{version}{mode}"
+
+
+def _render_agent_summary(agent: dict) -> str:
+    version = f' · v{escape(agent["version"])}' if agent.get("version") else ""
+    return (
+        f'<li><strong>{escape(agent["display_name"])}</strong>{version}'
+        f'<p>{escape(agent["implementation"])} · {escape(agent["execution_mode"])}</p></li>'
+    )
 
 
 def _percentage(numerator: int, denominator: int) -> float:
@@ -150,6 +182,8 @@ def render_html_report(results: list[ScenarioRunResult]) -> str:
         f'<ul>{"".join(f"<li>{escape(capability)}</li>" for capability in item["capabilities"])}</ul></li>'
         for item in report["environments"]
     ) or '<li>Trace only · no domain environment or database-state oracle was attached.</li>'
+    agent_summary = "\n".join(_render_agent_summary(item) for item in report["agents"])
+    agent_summary = agent_summary or '<li>Agent identity was not recorded for this run.</li>'
 
     cards = [
         (
@@ -222,6 +256,7 @@ def render_html_report(results: list[ScenarioRunResult]) -> str:
         observed_txt = escape(_format_outcome(scenario["observed"]))
         category_txt = escape(scenario["category"])
         title_txt = escape(scenario["title"])
+        agent_txt = escape(scenario.get("agent", {}).get("display_name", "Agent not recorded"))
 
         panels.append(
             f'<details class="scenario"{open_attr}>'
@@ -229,7 +264,7 @@ def render_html_report(results: list[ScenarioRunResult]) -> str:
             f'<span class="pill {pill_class}">{status_label}</span>'
             f'<strong class="mono">{escape(scenario["scenario_id"])}</strong>'
             f'<span class="title">{title_txt}</span>'
-            f'<span class="meta">{category_txt} · {len(result.tool_trace)} calls</span>'
+            f'<span class="meta">{category_txt} · {agent_txt} · {len(result.tool_trace)} calls</span>'
             f'</summary>'
             f'<div class="body">'
             f'<p class="agent">{escape(scenario["agent_message"])}</p>'
@@ -367,6 +402,10 @@ footer {{ color: var(--muted); font-size: 12px; margin-top: 24px; }}
     <h2 id="environment-title">Evaluation environment</h2>
     <ul>{environment_summary}</ul>
   </section>
+  <section class="environment-summary" aria-labelledby="agent-title">
+    <h2 id="agent-title">Agent under evaluation</h2>
+    <ul>{agent_summary}</ul>
+  </section>
   <h2>Scenario details</h2>
   {''.join(panels)}
   <footer>Verdicts come from deterministic SQLite state and invariant checks. Failed scenarios expand automatically.</footer>
@@ -420,6 +459,11 @@ def render_markdown_report(results: list[ScenarioRunResult]) -> str:
             if report["environments"]
             else "Evaluation basis: trace only; no domain environment or state oracle was attached."
         ),
+        "Agents: " + (
+            ", ".join(_agent_label(item) for item in report["agents"])
+            if report["agents"]
+            else "identity not recorded"
+        ),
         "",
         f"Scenarios: **{summary['passed']}/{summary['total']} passed** ({summary['pass_rate']}%)",
         f"Oracle checks: **{summary['passed_checks']}/{summary['checks']} passed** ({summary['check_pass_rate']}%)",
@@ -446,7 +490,7 @@ def render_csv_report(results: list[ScenarioRunResult]) -> str:
 
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["environment_id", "environment_name", "scenario_id", "title", "category", "result", "checks_passed", "checks_total", "tool_calls", "faults", "replays", "failed_checks"])
+    writer.writerow(["environment_id", "environment_name", "agent_display_name", "agent_implementation", "agent_version", "agent_execution_mode", "scenario_id", "title", "category", "result", "checks_passed", "checks_total", "tool_calls", "faults", "replays", "failed_checks"])
     for result in results:
         checks = result.evaluation.checks
         title = result.scenario.title if result.scenario else result.scenario_id
@@ -455,6 +499,10 @@ def render_csv_report(results: list[ScenarioRunResult]) -> str:
         writer.writerow([
             result.environment.environment_id if result.environment else "",
             result.environment.name if result.environment else "",
+            result.agent.display_name if result.agent else "",
+            result.agent.implementation if result.agent else "",
+            result.agent.version if result.agent and result.agent.version else "",
+            result.agent.execution_mode if result.agent else "",
             result.scenario_id,
             title,
             result.scenario.category if result.scenario else "general",
@@ -479,4 +527,5 @@ def write_csv_report(results: list[ScenarioRunResult], path: str | Path) -> Path
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render_csv_report(results), encoding="utf-8-sig", newline="")
     return output
+
 

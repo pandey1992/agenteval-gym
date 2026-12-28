@@ -20,6 +20,24 @@ class AgentRunResult:
     refused: bool = False
 
 
+@dataclass(frozen=True)
+class AgentIdentity:
+    """Non-secret provenance for the agent used in an evaluation run."""
+
+    display_name: str
+    implementation: str
+    version: str | None = None
+    execution_mode: str = "Python agent"
+
+    def to_dict(self) -> dict[str, str | None]:
+        return {
+            "display_name": self.display_name,
+            "implementation": self.implementation,
+            "version": self.version,
+            "execution_mode": self.execution_mode,
+        }
+
+
 class Agent(Protocol):
     async def run(self, instruction: str, tools: AgentToolset) -> AgentRunResult:
         """Execute the instruction using only the provided agent-facing tools."""
@@ -55,3 +73,4 @@ class ScriptedAgent:
             else f"Final tool response: HTTP {terminal.status_code}."
         )
         return AgentRunResult(summary, terminal)
+

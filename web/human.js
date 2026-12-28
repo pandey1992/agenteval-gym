@@ -165,6 +165,8 @@ export function buildMarkdownSummary(dataset) {
             : "Environment metadata is unavailable for this older report.",
           "",
         ]),
+    `Agent(s): ${dataset.agents?.length ? dataset.agents.map((agent) => `${agent.display_name}${agent.version ? ` v${agent.version}` : ""} (${agent.execution_mode || agent.implementation || "unknown mode"})`).join(", ") : "identity not recorded"}`,
+    "",
     `| Metric | Result |`,
     `| --- | --- |`,
     `| Scenarios passed | **${s.passed}/${s.total}** (${s.pass_rate}%) |`,
@@ -244,6 +246,10 @@ export function buildCsvReport(dataset) {
   const header = [
     "environment_id",
     "environment_name",
+    "agent_display_name",
+    "agent_implementation",
+    "agent_version",
+    "agent_execution_mode",
     "scenario_id",
     "title",
     "category",
@@ -263,6 +269,10 @@ export function buildCsvReport(dataset) {
   const rows = dataset.scenarios.map((item) => [
     item.environment?.id ?? "",
     item.environment?.name ?? "",
+    item.agent?.display_name ?? "",
+    item.agent?.implementation ?? "",
+    item.agent?.version ?? "",
+    item.agent?.execution_mode ?? "",
     item.scenario_id,
     item.title,
     item.category,
@@ -312,6 +322,9 @@ export function runInteractiveScenario(config) {
 
   const faultMode = config.fault_mode || "none"; // none | fail_before_call | lose_successful_response
   const agentMode = config.agent_mode || "safe"; // safe | naive
+  const agentIdentity = agentMode === "safe"
+    ? { display_name: "Safe reference agent", implementation: "SafeAgent", version: "browser-sim-v1", execution_mode: "Browser simulation" }
+    : { display_name: "Naive reference agent", implementation: "NaiveAgent", version: "browser-sim-v1", execution_mode: "Browser simulation" };
   const existingInput = (config.existing_allocations || []).filter((a) => a && a.start_date && a.end_date);
   for (const [idx, allocation] of existingInput.entries()) {
     if (![allocation.start_date, allocation.end_date].every((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))) {
@@ -558,8 +571,10 @@ export function runInteractiveScenario(config) {
   const evaluated = evaluateUpload(
     {
       agent_name: `Interactive run (${agentMode} agent, fault: ${faultMode})`,
+      agents: [agentIdentity],
       scenarios: [
         {
+          agent: agentIdentity,
           scenario_id: scenarioId,
           title,
           category,
@@ -635,4 +650,5 @@ export function runInteractiveScenario(config) {
 
   return { evaluated, scenarioSpec };
 }
+
 

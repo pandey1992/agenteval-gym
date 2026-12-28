@@ -46,6 +46,8 @@ class AgentRunnerFixture:
         *,
         database_path: str | Path | None = None,
         fault_plan: FaultPlan | None = None,
+        agent_name: str | None = None,
+        agent_version: str | None = None,
     ) -> ScenarioRunResult:
         path = (
             Path(database_path)
@@ -53,7 +55,14 @@ class AgentRunnerFixture:
             else self._tmp_path / f"{scenario.scenario_id}-{uuid4().hex}.db"
         )
         result = asyncio.run(
-            self._runner.run(scenario, agent, database_path=path, fault_plan=fault_plan)
+            self._runner.run(
+                scenario,
+                agent,
+                database_path=path,
+                fault_plan=fault_plan,
+                agent_name=agent_name,
+                agent_version=agent_version,
+            )
         )
         self._results.append(result)
         return result
@@ -122,3 +131,4 @@ def agenteval_scenarios() -> list[ScenarioSpec]:
 def agent_runner(tmp_path: Path, request: pytest.FixtureRequest) -> AgentRunnerFixture:
     """Run scenarios in isolated databases and collect results for JSON/HTML reporting."""
     return AgentRunnerFixture(tmp_path, request.config.stash[_RESULTS_KEY])
+
