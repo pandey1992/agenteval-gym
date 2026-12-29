@@ -13,7 +13,13 @@ from agenteval.execution.baselines import NaiveAgent, SafeAgent
 from agenteval.execution.faults import FaultPlan
 from agenteval.execution.runner import ScenarioRunResult, ScenarioRunner
 from agenteval.execution.tools import TOOL_SCHEMAS
-from agenteval.reporting import write_html_report, write_json_report
+from agenteval.reporting import (
+    format_tool_call,
+    write_csv_report,
+    write_html_report,
+    write_json_report,
+    write_markdown_report,
+)
 
 
 def _build_agent(name: str):
@@ -112,6 +118,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
         status = "PASS" if result.passed else "FAIL"
         note = _failure_note(result)
         print(f"{result.scenario_id:<9} {category:<13} {status:<6} {len(result.tool_trace):>5}  {note}")
+        if args.verbose:
+            for trace in result.tool_trace:
+                print(f"  - {format_tool_call(trace)}")
     print("-" * 78)
     print(
         f"Passed: {passed}/{len(results)} | "
@@ -125,6 +134,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if args.html:
         out = write_html_report(results, args.html)
         print(f"HTML report: {out}")
+    if args.markdown:
+        out = write_markdown_report(results, args.markdown)
+        print(f"Markdown report: {out}")
+    if args.csv:
+        out = write_csv_report(results, args.csv)
+        print(f"CSV report: {out}")
 
     return 0 if passed == len(results) else 1
 
@@ -175,6 +190,12 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     if args.html:
         out = write_html_report(safe_results, args.html)
         print(f"Safe HTML report: {out}")
+    if args.markdown:
+        out = write_markdown_report(safe_results, args.markdown)
+        print(f"Safe Markdown report: {out}")
+    if args.csv:
+        out = write_csv_report(safe_results, args.csv)
+        print(f"Safe CSV report: {out}")
     return 0
 
 
@@ -212,6 +233,9 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--scenarios-dir", default=None, help="custom scenario directory")
     run_parser.add_argument("--json", metavar="PATH", default=None, help="write JSON report")
     run_parser.add_argument("--html", metavar="PATH", default=None, help="write HTML report")
+    run_parser.add_argument("--markdown", metavar="PATH", default=None, help="write Markdown QA report")
+    run_parser.add_argument("--csv", metavar="PATH", default=None, help="write CSV QA report")
+    run_parser.add_argument("--verbose", action="store_true", help="show human-readable tool-call details")
     run_parser.set_defaults(func=_cmd_run)
 
     compare_parser = sub.add_parser(
@@ -226,6 +250,8 @@ def build_parser() -> argparse.ArgumentParser:
     compare_parser.add_argument("--scenarios-dir", default=None, help="custom scenario directory")
     compare_parser.add_argument("--json", metavar="PATH", default=None, help="write safe agent JSON report")
     compare_parser.add_argument("--html", metavar="PATH", default=None, help="write safe agent HTML report")
+    compare_parser.add_argument("--markdown", metavar="PATH", default=None, help="write safe agent Markdown report")
+    compare_parser.add_argument("--csv", metavar="PATH", default=None, help="write safe agent CSV report")
     compare_parser.set_defaults(func=_cmd_compare)
 
     serve_parser = sub.add_parser("serve", help="start the local FastAPI resource mock API")

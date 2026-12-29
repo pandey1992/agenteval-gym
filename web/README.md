@@ -18,6 +18,16 @@ python -m http.server 4173 --directory web
 
 Open `http://localhost:4173`.
 
+## QA workflow
+
+1. Open a bundled sample or drop a report into the page.
+2. Use the category, result, fault, and search filters to narrow the review. Expand a scenario for its checks, readable tool-call waterfall, capacity timeline, and database state diff.
+3. Select **Compare two** to compare baseline and candidate runs.
+4. Select **Scenario Builder** to create a case without editing JSON. Set employee/project status, dates, requested capacity, existing bookings, and an optional fault. Run the simulation to view the evaluated scenario. Use **Download scenario** when you want to save the generated fixture.
+5. Export a concise Markdown summary for issue trackers or a CSV table for spreadsheets. JSON export preserves the complete evaluated dataset.
+
+All browser-side evaluation and scenario simulation stay in the browser. File contents are not sent to a service.
+
 ## Deploy to Vercel
 
 Option A — CLI:

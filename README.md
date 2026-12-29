@@ -48,6 +48,9 @@ uv sync --group dev
 # Run the test suite and generate JSON + standalone HTML reports
 uv run pytest --agenteval-report artifacts/report.json --agenteval-html-report artifacts/report.html
 
+# Export readable QA summaries from a reference run
+uv run agenteval run --agent safe --fault lose_successful_response --markdown artifacts/qa.md --csv artifacts/qa.csv --verbose
+
 # Inspect packaged scenarios
 uv run agenteval list
 
@@ -67,6 +70,8 @@ docker compose run --build --rm app
 ## Web UI (Vercel-ready)
 
 A zero-backend trace evaluator lives in [web/](web/README.md). Drag and drop an AgentEval Gym JSON report or any raw tool-call trace to inspect oracle checks, tool-call waterfalls, retry idempotency, peak daily capacity timelines, and side-by-side comparisons entirely in the browser.
+
+It also includes a no-JSON scenario builder and Markdown/CSV exports. See the [QA guide](docs/qa-guide.md) for a complete local workflow.
 
 ```bash
 python -m http.server 4173 --directory web
