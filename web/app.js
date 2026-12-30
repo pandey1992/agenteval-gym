@@ -711,5 +711,3 @@ function wireEvents() {
 initTheme();
 wireEvents();
 loadSample("safe");
-
-

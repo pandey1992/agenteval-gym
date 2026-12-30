@@ -527,5 +527,3 @@ def write_csv_report(results: list[ScenarioRunResult], path: str | Path) -> Path
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render_csv_report(results), encoding="utf-8-sig", newline="")
     return output
-
-
