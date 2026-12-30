@@ -110,7 +110,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if trace.headers.get("idempotency-replayed") == "true"
     )
 
-    print(f"AgentEval Gym | agent={args.agent} | fault={args.fault}")
+    agent_label = results[0].agent.display_name if results and results[0].agent else args.agent
+    print(f"AgentEval Gym | agent={agent_label} | fault={args.fault}")
     print(f"{'Scenario':<9} {'Category':<13} {'Result':<6} {'Calls':>5}  Notes")
     print("-" * 78)
     for result in results:
@@ -271,3 +272,5 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+

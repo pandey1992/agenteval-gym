@@ -12,9 +12,35 @@ import {
   runInteractiveScenario,
 } from "./human.js";
 
+const RESOURCE_ENVIRONMENT = {
+  id: "resource-allocation",
+  version: "1",
+  name: "Resource allocation",
+  description: "Checks resource assignment workflows against database state, capacity, date, policy, and retry-safety rules.",
+  capabilities: [
+    "State snapshots and deterministic database oracles",
+    "Capacity, date-range, and policy invariants",
+    "Concurrent state changes and stale-read scenarios",
+    "Injected failures, retries, and idempotency checks",
+  ],
+};
+
+const SAFE_REFERENCE_AGENT = {
+  display_name: "Safe reference agent",
+  implementation: "SafeAgent",
+  version: null,
+  execution_mode: "Python agent",
+};
+const NAIVE_REFERENCE_AGENT = {
+  display_name: "Naive reference agent",
+  implementation: "NaiveAgent",
+  version: null,
+  execution_mode: "Python agent",
+};
+
 const SAMPLES = {
-  safe: { url: "./samples/safe-report.json", label: "SafeAgent · lose_successful_response" },
-  naive: { url: "./samples/naive-report.json", label: "NaiveAgent · lose_successful_response" },
+  safe: { url: "./samples/safe-report.json", label: "SafeAgent · lose_successful_response", environments: [RESOURCE_ENVIRONMENT], agents: [SAFE_REFERENCE_AGENT] },
+  naive: { url: "./samples/naive-report.json", label: "NaiveAgent · lose_successful_response", environments: [RESOURCE_ENVIRONMENT], agents: [NAIVE_REFERENCE_AGENT] },
   raw: { url: "./samples/raw-trace.json", label: "Raw trace example (support-bot-v2)" },
 };
 
@@ -148,6 +174,48 @@ function populateCategoryFilter(categories) {
   state.category = sel.value;
 }
 
+function renderEnvironmentSummary(environments) {
+  const root = $("#environment-summary");
+  if (!environments?.length) {
+    const traceOnly = state.data?.source_kind === "raw_trace";
+    root.innerHTML = traceOnly
+      ? `<p class="environment-trace-note"><strong>Trace only.</strong> This upload has no linked evaluation environment or database-state oracle.</p>`
+      : `<p class="environment-trace-note"><strong>Environment metadata unavailable.</strong> This older report does not identify the domain environment or its stated coverage.</p>`;
+    return;
+  }
+  root.innerHTML = environments
+    .map((environment) => {
+      const capabilities = (environment.capabilities || [])
+        .map((capability) => `<span class="environment-capability">${esc(capability)}</span>`)
+        .join("");
+      return `<article class="environment-card">
+        <div class="environment-card-head"><span class="eyebrow">Evaluation environment</span><h3>${esc(environment.name || environment.id)}</h3><span class="badge neutral">v${esc(environment.version || "?")}</span></div>
+        <p>${esc(environment.description || "Domain-specific checks and tool evidence.")}</p>
+        ${capabilities ? `<div class="environment-capabilities" aria-label="What this environment checks">${capabilities}</div>` : ""}
+      </article>`;
+    })
+    .join("");
+}
+
+function renderAgentSummary(agents) {
+  const root = $("#agent-summary");
+  if (!agents?.length) {
+    root.innerHTML = `<p class="environment-trace-note"><strong>Agent identity not recorded.</strong> Add a display name when running a custom agent to make this result attributable.</p>`;
+    return;
+  }
+  root.innerHTML = agents
+    .map((agent) => {
+      const version = agent.version ? `<span class="badge neutral">v${esc(agent.version)}</span>` : "";
+      const mode = agent.execution_mode ? `<span class="agent-mode">${esc(agent.execution_mode)}</span>` : "";
+      const implementation = agent.implementation ? `<p>${esc(agent.implementation)}</p>` : "";
+      return `<article class="environment-card agent-card">
+        <div class="environment-card-head"><span class="eyebrow">Agent under evaluation</span><h3>${esc(agent.display_name || "Unnamed agent")}</h3>${version}${mode}</div>
+        ${implementation}
+      </article>`;
+    })
+    .join("");
+}
+
 function matchesFilter(s) {
   if (state.filter === "passed" && !s.passed) return false;
   if (state.filter === "failed" && s.passed) return false;
@@ -173,10 +241,10 @@ function matchesFilter(s) {
   return true;
 }
 
-function renderStateChanges(diff) {
+function renderStateChanges(diff, summary = []) {
   const describeAllocation = (allocation) =>
     `${allocation.allocation_percentage}% for ${allocation.employee_id} on ${allocation.project_id} (${allocation.start_date} to ${allocation.end_date})`;
-  const changes = [
+  const changes = summary.length ? summary : [
     ...(diff.allocations_added || []).map((item) => `Added allocation: ${describeAllocation(item)}`),
     ...(diff.allocations_removed || []).map((item) => `Removed allocation: ${describeAllocation(item)}`),
     ...(diff.allocations_changed || []).map((item) =>
@@ -187,7 +255,7 @@ function renderStateChanges(diff) {
   if (eventCount) changes.push(`Added ${eventCount} audit event${eventCount === 1 ? "" : "s"}.`);
   if (!changes.length) changes.push("No allocation or audit records changed.");
 
-  return `<h3>Database changes</h3>
+  return `<h3>State changes</h3>
     <ul class="state-change-list">${changes.map((change) => `<li>${esc(change)}</li>`).join("")}</ul>
     <details class="raw-state-diff"><summary>View raw state diff</summary><pre>${esc(JSON.stringify(diff, null, 2))}</pre></details>`;
 }
@@ -213,6 +281,9 @@ function renderScenarioList() {
       if (s.refused && s.observed?.error_code === "preemptive_refusal") {
         badges.push(`<span class="badge neutral">preemptive</span>`);
       }
+      if (state.data.agents?.length > 1 && s.agent?.display_name) {
+        badges.push(`<span class="badge neutral">${esc(s.agent.display_name)}</span>`);
+      }
 
       const checksRows = s.checks
         .map(
@@ -226,7 +297,7 @@ function renderScenarioList() {
         .join("");
 
       const capHtml = renderCapacityTimeline(s.capacity_timeline);
-      const diffHtml = s.state_diff ? renderStateChanges(s.state_diff) : "";
+      const diffHtml = s.state_diff ? renderStateChanges(s.state_diff, s.state_change_summary || []) : "";
 
       return `
         <details class="scenario"${openAttr}>
@@ -284,6 +355,8 @@ function renderDashboard() {
   };
   $("#dataset-badge").textContent = kindMap[state.data.source_kind] || state.data.source_kind;
   $("#dataset-label").textContent = state.data.label;
+  renderEnvironmentSummary(state.data.environments);
+  renderAgentSummary(state.data.agents);
 
   renderKPIs(state.data.summary);
   $("#category-chart").innerHTML = renderCategoryChart(state.data.categories);
@@ -294,8 +367,18 @@ function renderDashboard() {
 
 function renderCompare() {
   const panel = $("#compare-results");
-  $("#baseline-name").textContent = state.baseline ? `${state.baseline.label} (${state.baseline.summary.passed}/${state.baseline.summary.total})` : "None selected";
-  $("#candidate-name").textContent = state.candidate ? `${state.candidate.label} (${state.candidate.summary.passed}/${state.candidate.summary.total})` : "None selected";
+  const runLabel = (dataset) => {
+    if (!dataset) return "None selected";
+    const environment = dataset.environments?.length
+      ? dataset.environments.map((item) => `${item.name} v${item.version}`).join(", ")
+      : dataset.source_kind === "raw_trace" ? "trace only" : "environment metadata unavailable";
+    const agent = dataset.agents?.length
+      ? dataset.agents.map((item) => item.display_name).join(", ")
+      : "agent not recorded";
+    return `${dataset.label} · ${agent} · ${environment} (${dataset.summary.passed}/${dataset.summary.total})`;
+  };
+  $("#baseline-name").textContent = runLabel(state.baseline);
+  $("#candidate-name").textContent = runLabel(state.candidate);
 
   if (!state.baseline || !state.candidate) {
     panel.innerHTML = `<div class="card"><p class="empty-note">Select or upload both Baseline (A) and Candidate (B) to see deltas.</p></div>`;
@@ -362,6 +445,8 @@ async function loadSample(key, slot = null) {
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading sample ${key}`);
     const json = await resp.json();
     const evaluated = evaluateUpload(json, meta.label);
+    if (!evaluated.environments?.length && meta.environments) evaluated.environments = meta.environments;
+    if (!evaluated.agents?.length && meta.agents) evaluated.agents = meta.agents;
     if (slot === "baseline") {
       state.baseline = evaluated;
       renderCompare();

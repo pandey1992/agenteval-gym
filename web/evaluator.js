@@ -336,6 +336,7 @@ function evaluateRawScenario(raw, index) {
       raw.agent_message ?? (passed ? "All client-side trace checks passed." : "One or more checks failed.")
     ),
     tool_trace: trace,
+    agent: raw.agent ?? null,
     state_diff: stateDiff,
     initial_allocations: initialAllocs,
     final_allocations: finalAllocs,
@@ -371,6 +372,8 @@ function summarize(scenarios, sourceKind, label) {
   return {
     source_kind: sourceKind,
     label,
+    environments: [],
+    agents: [],
     summary: {
       total: scenarios.length,
       passed,
@@ -392,6 +395,27 @@ function summarize(scenarios, sourceKind, label) {
     categories: Object.values(byCategory).sort((a, b) => a.category.localeCompare(b.category)),
     scenarios,
   };
+}
+
+function attachAgentMetadata(dataset, payload) {
+  const declared = Array.isArray(payload.agents)
+    ? payload.agents
+    : payload.agent
+      ? [payload.agent]
+      : payload.agent_name
+        ? [{ display_name: String(payload.agent_name), implementation: "", execution_mode: "Reported run" }]
+        : [];
+  const perScenario = dataset.scenarios.map((scenario) => scenario.agent).filter(Boolean);
+  const unique = new Map();
+  for (const agent of [...declared, ...perScenario]) {
+    const key = agent.implementation || agent.display_name || JSON.stringify(agent);
+    if (key) unique.set(key, agent);
+  }
+  dataset.agents = [...unique.values()];
+  if (declared.length === 1) {
+    for (const scenario of dataset.scenarios) scenario.agent ??= declared[0];
+  }
+  return dataset;
 }
 
 /**
@@ -424,6 +448,9 @@ export function evaluateUpload(payload, label = "Uploaded file") {
     const normalized = payload.scenarios.map((s, idx) => {
       const trace = (Array.isArray(s.tool_trace) ? s.tool_trace : []).map(normalizeTraceEntry);
       const scenarioObj = {
+        environment: s.environment ?? null,
+        agent: s.agent ?? null,
+        scenario_schema_version: s.scenario_schema_version ?? null,
         scenario_id: String(s.scenario_id ?? `SC-${idx + 1}`),
         title: String(s.title ?? s.scenario_id ?? `Scenario ${idx + 1}`),
         category: String(s.category ?? "general"),
@@ -439,6 +466,7 @@ export function evaluateUpload(payload, label = "Uploaded file") {
         })),
         agent_message: String(s.agent_message ?? ""),
         tool_trace: trace,
+        state_change_summary: Array.isArray(s.state_change_summary) ? s.state_change_summary.map(String) : [],
         state_diff: s.state_diff ?? { allocations_added: [], allocations_removed: [], allocations_changed: [], events_added: [] },
         final_state_counts: s.final_state_counts ?? null,
       };
@@ -448,7 +476,11 @@ export function evaluateUpload(payload, label = "Uploaded file") {
       return scenarioObj;
     });
     const reportLabel = payload.agent_name ? `${payload.agent_name}` : label;
-    return summarize(normalized, `report_v${payload.schema_version ?? 1}`, reportLabel);
+    const evaluated = summarize(normalized, `report_v${payload.schema_version ?? 1}`, reportLabel);
+    evaluated.environments = Array.isArray(payload.environments)
+      ? payload.environments
+      : [...new Map(normalized.filter((s) => s.environment).map((s) => [s.environment.id, s.environment])).values()];
+    return attachAgentMetadata(evaluated, payload);
   }
 
   // Shape 2: raw multi-scenario trace
@@ -458,14 +490,14 @@ export function evaluateUpload(payload, label = "Uploaded file") {
     }
     const evaluated = payload.scenarios.map(evaluateRawScenario);
     const reportLabel = payload.agent_name ? String(payload.agent_name) : label;
-    return summarize(evaluated, "raw_trace", reportLabel);
+    return attachAgentMetadata(summarize(evaluated, "raw_trace", reportLabel), payload);
   }
 
   // Shape 4: single scenario/trace object
   if (Array.isArray(payload.tool_trace) || Array.isArray(payload.trace) || Array.isArray(payload.calls)) {
     const trace = payload.tool_trace ?? payload.trace ?? payload.calls;
     const evaluated = [evaluateRawScenario({ ...payload, tool_trace: trace }, 0)];
-    return summarize(evaluated, "raw_trace", label);
+    return attachAgentMetadata(summarize(evaluated, "raw_trace", label), payload);
   }
 
   throw new Error(
@@ -515,3 +547,4 @@ export function compareEvaluations(baseline, candidate) {
     rows,
   };
 }
+

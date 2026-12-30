@@ -162,3 +162,4 @@ def test_safe_and_naive_agents_direct_run(tmp_path):
     )
     assert safe_res.passed
     assert not naive_res.passed
+

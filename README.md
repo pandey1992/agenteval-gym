@@ -121,11 +121,17 @@ def test_agent_handles_dropped_response(agent_runner, agenteval_scenarios):
         scenario,
         MyAgent(),
         fault_plan=FaultPlan(mode="lose_successful_response"),
+        agent_name="Resource Planner",
+        agent_version="2026.1",
     )
     assert result.passed
 ```
 
 See [examples/custom_agent.py](examples/custom_agent.py) for a runnable template.
+
+## Environment contract
+
+The shared `ScenarioRunner` coordinates a domain through the environment contract in [`docs/environment-contract.md`](docs/environment-contract.md). The built-in resource-allocation environment is the reference implementation. Reports identify the environment and its stated coverage in JSON and in the browser UI, so users can see which domain oracle produced a verdict. Order fulfilment is the planned second proof point; the current release still ships only the allocation environment.
 
 ## Scenarios
 
@@ -167,11 +173,13 @@ Defaults to `./agenteval.db`. Set `AGENTEVAL_DATABASE_URL` or pass `--database-u
 
 - **SQLite with `BEGIN IMMEDIATE`**: writes acquire the sole writer slot before checking availability so concurrent requests cannot race past capacity checks. WAL is enabled on file-backed databases with a 5 s busy timeout.
 - **Independent oracle**: the evaluator computes peak daily allocations via its own date-boundary sweep under `PRAGMA query_only=ON`. It does not call service helper functions.
-- **Reports without noise**: `--agenteval-report` writes schema-v2 JSON; `--agenteval-html-report` writes a standalone offline HTML report showing scenario pass rate, oracle invariants, safe refusals, HTTP status breakdown (`2xx`/`4xx`/`5xx`), fault/replay badges, tool traces, and state diffs.
-- **What this intentionally leaves out**: hosted dashboards, LLM-as-judge scoring, and multi-domain plugins. It is a single focused SQLite environment designed to be read and adapted in an afternoon.
+- **Reports without noise**: `--agenteval-report` writes schema-v2 JSON with environment identity and coverage; `--agenteval-html-report` writes a standalone offline HTML report showing scenario pass rate, oracle invariants, safe refusals, HTTP status breakdown (`2xx`/`4xx`/`5xx`), fault/replay badges, tool traces, and state diffs.
+- **Scope today**: one built-in SQLite environment, resource allocation. The runner now has a small environment contract, but there is not yet a second domain or plugin registry. Hosted dashboards and LLM-as-judge scoring remain out of scope.
 
 Design notes: [docs/tdd-m1.md](docs/tdd-m1.md) · [docs/tdd-m2.md](docs/tdd-m2.md) · [docs/tdd-m3.md](docs/tdd-m3.md) · [docs/tdd-m4.md](docs/tdd-m4.md)
 
 ## License
 
 MIT
+
+
